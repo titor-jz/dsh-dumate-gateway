@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     const STATUS = '/api/dumate-gateway/status'
     const TRY = '/api/dumate-gateway/try'
     const HEADLESS = '/api/dumate-gateway/headless'
+    const POINTS = '/api/dumate-gateway/points'
     const REFRESH_MS = 15000
     const NS = 'dumateGateway'
     const FAVORITES_KEY = 'dsh.dumate-gateway.favorites.v1'
@@ -250,6 +251,12 @@ window.__ModuleLoader__.load({
       if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`
       if (value >= 1000) return `${(value / 1000).toFixed(1)}K`
       return String(value)
+    }
+
+    // Points are money-shaped: thousands separators, no K/M rounding.
+    function formatPoints(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return '0'
+      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
     }
 
     // A reasoning model can spend the whole budget thinking, which would read as
@@ -608,6 +615,53 @@ window.__ModuleLoader__.load({
         error === null || error === undefined ? null : h('p', { style: styles.empty }, error))
     }
 
+    // Points: the daily check-in the desktop app's own UI offers. Balance and
+    // state come from the host route; the button is the only thing that claims,
+    // and it is hidden once the day is claimed.
+    function PointsCard({ points, busy, claim, onCheckIn }) {
+      const quota = points?.quota ?? null
+      const login = points?.login ?? null
+      const issued = login?.hasIssued === true
+      const claimMessage = claim?.phase === 'running' || claim?.phase === 'done' || claim?.phase === 'error'
+        ? claim.message
+        : null
+      const message = claimMessage ?? points?.message ?? null
+
+      return h(Card, null,
+        h('div', { style: styles.cardHead },
+          h('p', { style: styles.label }, 'Points'),
+          h('span', { style: styles.spacer }),
+          login === null ? null : h('span', { style: styles.dim }, `${login.totalTimes} check-ins`)),
+        quota === null
+          ? h('p', { style: styles.empty }, 'Points are unavailable right now.')
+          : h('p', { style: styles.big },
+            formatPoints(quota.available),
+            h('span', { style: styles.bigUnit }, 'points')),
+        quota === null
+          ? null
+          : h('p', { style: styles.meta },
+            `${formatPoints(quota.total)} total · ${formatPoints(quota.used)} used`),
+        h('div', { style: styles.actions },
+          issued
+            ? h('span', { style: styles.chip }, 'Checked in today')
+            : h('button', {
+              type: 'button',
+              style: busy
+                ? { ...styles.ghost, opacity: 0.55 }
+                : { ...styles.ghost, borderColor: ACCENT, color: ACCENT, opacity: 1 },
+              disabled: busy,
+              title: 'Claim the daily check-in bonus',
+              onClick: onCheckIn,
+            }, busy ? 'Checking in…' : 'Check in'),
+          h('span', { style: styles.spacer }),
+          login === null
+            ? null
+            : h('span', { style: styles.dim }, `${login.signInDays.length} days logged`)),
+        message === null || message === ''
+          ? null
+          : h('p', { style: claim?.phase === 'error' ? styles.warn : styles.meta }, message))
+    }
+
     // ------------------------------------------------------------------ panel
 
     function Panel() {
@@ -627,6 +681,9 @@ window.__ModuleLoader__.load({
         headless: null,
         headlessBusy: false,
         headlessError: null,
+        points: null,
+        pointsBusy: false,
+        pointsClaim: null,
         latency: [],
         showModels: false,
         showDetails: false,
@@ -682,6 +739,19 @@ window.__ModuleLoader__.load({
             error: null,
             readAt: new Date(),
           }))
+        }
+
+        // The points card is optional: an older host or `points.enabled: false`
+        // leaves it absent instead of showing an empty box.
+        let pointsPayload = null
+        try {
+          const pointsResponse = await fetch(POINTS, { headers: { accept: 'application/json' } })
+          if (pointsResponse.ok) pointsPayload = await pointsResponse.json()
+        } catch {
+          // Keep whatever the last read produced.
+        }
+        if (pointsPayload !== null && alive.current) {
+          setState(prev => ({ ...prev, points: pointsPayload }))
         }
       }, [])
 
@@ -822,6 +892,41 @@ window.__ModuleLoader__.load({
        * means. When `headless.autoStart` is on, the plugin has usually started it
        * already and this button just reports the state.
        */
+      const checkInNow = React.useCallback(async () => {
+        if (state.pointsBusy) return
+        setState(prev => ({ ...prev, pointsBusy: true, pointsClaim: { phase: 'running', message: null } }))
+        try {
+          const response = await fetch(POINTS, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ action: 'checkin' }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (alive.current) {
+            setState(prev => ({
+              ...prev,
+              pointsBusy: false,
+              pointsClaim: {
+                phase: payload?.ok === true ? 'done' : 'error',
+                message: payload?.message ?? (response.ok ? 'Checked in.' : `points route returned ${response.status}`),
+              },
+            }))
+          }
+        } catch (error) {
+          if (alive.current) {
+            setState(prev => ({
+              ...prev,
+              pointsBusy: false,
+              pointsClaim: {
+                phase: 'error',
+                message: error instanceof Error ? error.message : String(error),
+              },
+            }))
+          }
+        }
+        load()
+      }, [state.pointsBusy, load])
+
       const callHeadless = React.useCallback(async action => {
         if (state.headlessBusy) return
         setState(prev => ({ ...prev, headlessBusy: true, headlessError: null }))
@@ -956,6 +1061,16 @@ window.__ModuleLoader__.load({
               h('span', { style: styles.spacer }),
               h('span', { style: styles.dim }, 'last 7 days')),
           h(UsageChart, { series })),
+
+        // ----------------------------------------------------------- points card
+        state.points === null
+          ? null
+          : h(PointsCard, {
+            points: state.points,
+            busy: state.pointsBusy,
+            claim: state.pointsClaim,
+            onCheckIn: checkInNow,
+          }),
 
         // ---------------------------------------------------------- latency card
         h(Card, null,
@@ -1182,6 +1297,7 @@ window.__ModuleLoader__.load({
         // The registration test renders the offline card in each of its shapes;
         // exposing it keeps that test honest without a live gateway.
         Panel.HeadlessCard = HeadlessCard
+        Panel.PointsCard = PointsCard
 
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab',

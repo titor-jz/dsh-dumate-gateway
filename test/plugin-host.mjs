@@ -55,8 +55,8 @@ assert.equal(registered.adapters.length, 1, 'one provider route')
 assert.deepEqual(registered.adapters[0].providers, ['gateway'])
 assert.equal(typeof registered.adapters[0].adapter.stream, 'function')
 
-assert.equal(registered.routes.length, 2, 'one status route and one try route')
-const [statusRoute, tryRoute] = registered.routes
+assert.equal(registered.routes.length, 3, 'one status route, one try route and one points route')
+const [statusRoute, tryRoute, pointsRoute] = registered.routes
 assert.equal(statusRoute.path, '/api/dumate-gateway/status')
 assert.deepEqual(statusRoute.methods, ['GET'])
 assert.equal(statusRoute.requestBody, 'buffered')
@@ -65,10 +65,14 @@ assert.equal(tryRoute.path, '/api/dumate-gateway/try')
 assert.deepEqual(tryRoute.methods, ['POST'])
 assert.equal(tryRoute.requestBody, 'buffered')
 assert.equal(typeof tryRoute.fetch, 'function')
+assert.equal(pointsRoute.path, '/api/dumate-gateway/points')
+assert.deepEqual(pointsRoute.methods, ['GET', 'POST'])
+assert.equal(pointsRoute.requestBody, 'buffered')
+assert.equal(typeof pointsRoute.fetch, 'function')
 
 assert.deepEqual(
   effects.map(entry => entry.label),
-  ['dumate-gateway: llm adapter', 'dumate-gateway: status route', 'dumate-gateway: try route'],
+  ['dumate-gateway: llm adapter', 'dumate-gateway: status route', 'dumate-gateway: try route', 'dumate-gateway: points route'],
 )
 
 // The route answers a well-formed JSON payload even without a DuMate install.

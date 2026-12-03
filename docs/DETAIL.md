@@ -114,6 +114,34 @@ Only models that declare the `image` input modality receive pictures; the picker
 DuMate's own `modalities.input`. Verified against the real backend: a 76 KB screenshot goes through
 as one image part and the model describes its contents (`prompt_tokens` 1022 for that request).
 
+## Daily check-in and points
+
+The desktop app's "sign in for points" button is a plain console call, so the plugin can do it
+without the window. Three facts make it possible:
+
+- the session lives in `%APPDATA%\qianfan-desktop-app`: `.cookie-key` (32 raw bytes) plus `auth.json`,
+  whose `cookies` field is `base64(iv|tag|ciphertext)` under AES-256-GCM;
+- the console wants the app's headers, one of which is derived, not stored: `csrftoken` is the
+  `bce-user-info` cookie value with its quotes stripped (`extractCsrfToken` in `app.asar`);
+- the endpoints are `GET /api/dumate/points/loginBonusInfo` (today's state),
+  `POST /api/dumate/points/loginBonus` (the claim) and `GET /api/dumate/points/quota_overview`
+  (balance), all on `https://console.bce.baidu.com`, called directly — not through the two local
+  binaries, which do not expose these routes.
+
+`src/upstream/points.js` reads and decrypts the session, sends `csrftoken` plus the app's header set,
+and classifies failures into sentences. `src/host/points-route.js` exposes it at
+`/api/dumate-gateway/points` for the panel; the auto check-in after a headless start is
+fire-and-forget and never blocks a turn.
+
+The one real limit: the console session expires on its own schedule (this install: login 2026-11-15,
+stale by 2026-12-03). Reads keep working with an expired session, writes do not — the claim answers
+HTTP 200 `{success: false, message: {global: "登录凭证已过期，请重新登录"}}`. The panel shows that as
+`login-expired` and asks for one sign-in in the desktop app; the plugin does not attempt to refresh
+or re-login on its own, because that would mean scripting an authentication flow against Baidu.
+
+Also note what this does *not* touch: no model quota is spent (the console bonus is separate), the
+cookie file never leaves the machine, and `points.enabled: false` removes every console call.
+
 ## Thinking control
 
 DuMate has exactly one thinking switch, and it is not the one the OpenAI API documents. Measured

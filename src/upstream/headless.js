@@ -339,10 +339,14 @@ export function createHeadless({
         return { ok: false, error: lastError }
       }
 
+      // `launch` answers with the pid of the `cmd /c` wrapper, and that wrapper
+      // exits as soon as it has handed off to the binary: the pid worth keeping
+      // is whichever image is actually listening. Falls back to the wrapper pid
+      // when `netstat` is unavailable, which `stop` then resolves by port.
       writeState({
         startedAt: Date.now(),
-        baseProxyPid: proxy.pid,
-        mainServerPid: server.pid,
+        baseProxyPid: listeningPids(settings.baseProxyPort)[0] ?? proxy.pid,
+        mainServerPid: listeningPids(settings.mainServerPort)[0] ?? server.pid,
         baseProxyPort: settings.baseProxyPort,
         mainServerPort: settings.mainServerPort,
         appVersion: version,
@@ -375,6 +379,15 @@ export function createHeadless({
       [state?.baseProxyPid, 'dumate-base-proxy'],
     ]) {
       if (Number.isInteger(pid)) killTree(pid, expected)
+    }
+    // WMI answers with the pid of the `cmd /c` wrapper, which is already gone by
+    // the time `stop` runs, so the state pids are a hint and not a guarantee.
+    // Whoever is listening on our two ports is the process that has to end.
+    for (const [port, expected] of [
+      [state?.mainServerPort ?? settings.mainServerPort, 'dumate-main-server'],
+      [state?.baseProxyPort ?? settings.baseProxyPort, 'dumate-base-proxy'],
+    ]) {
+      for (const pid of listeningPids(port)) killTree(pid, expected)
     }
     // The binaries also stop on their own when the desktop app takes their
     // data directory, so a missing process is a success, not an error.
@@ -446,6 +459,33 @@ function compareVersions(left, right) {
     }
   }
   return 0
+}
+
+/**
+ * Pids listening on a TCP port.
+ *
+ * `netstat` instead of `Get-NetTCPConnection`: it needs no PowerShell session,
+ * and the wrapper that starts our binaries answers with a pid that is already
+ * dead, so the listening socket is the only durable handle on the process.
+ */
+function listeningPids(port) {
+  if (!Number.isInteger(port)) return []
+  try {
+    const probe = spawnSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', timeout: 10_000, windowsHide: true })
+    const pids = new Set()
+    for (const line of String(probe.stdout ?? '').split(/\r?\n/)) {
+      if (!line.includes('LISTENING')) continue
+      const parts = line.trim().split(/\s+/)
+      if (parts.length < 4) continue
+      const local = parts[1]
+      if (!local.endsWith(`:${port}`)) continue
+      const pid = Number.parseInt(parts[parts.length - 1], 10)
+      if (Number.isInteger(pid) && pid > 0) pids.add(pid)
+    }
+    return [...pids]
+  } catch {
+    return []
+  }
 }
 
 /** Kill a process and its children; `SIGTERM` on Windows does not do that. */

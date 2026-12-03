@@ -23,6 +23,7 @@
 - 面板可以发**一条很小的测试消息**（下拉选模型），并记本地用量：今天的请求数、in/out token、错误数，写在 `~/.dsh/dumate-gateway/usage.json`，保留 7 天，不外发；缓存命中单独计一档并计入合计，所以面板的 `in` 数字和宿主「设置 → 使用统计」页（把缓存读并入 prompt）口径一致；
 - **一键 Probe**：16 token 的 ping，直接回答「现在通不通」，报告命中的模型和首字/总耗时，失败时给出确切原因，不浪费一次正式生成；
 - **headless 模式**：只启动网关需要的两个 DuMate 二进制，约 59 MB 而不是一个多 G；默认不会自己启动，必须由你按 **Start headless** 才开始。停止时先确认该 pid 仍运行 DuMate 的镜像才结束进程；如果桌面端和这两个后台进程同时在线，面板会给出警告（两者共用一个数据目录）。
+- **不用开窗口也能每日签到**：headless 启动成功后网关会自动领一次 DuMate 的每日登录奖励；面板同时显示积分余额和 **Check in** 按钮（今天已签则不再请求）。它读取桌面端存在 `%APPDATA%\qianfan-desktop-app` 里的会话，调用的是 App 自己签到按钮用的同一个控制台接口 —— 这是插件在模型链路之外唯一会连百度控制台的地方，不消耗模型额度；如果存下来的会话已过期就签到不了，面板会直说并请你回桌面端登录一次。
 
 ![DuMate gateway 面板](docs/assets/sidebar-panel.png)
 
@@ -129,6 +130,9 @@ headless:
   baseProxyPort: 53231
   mainServerPort: 53232
   stopOnUnload: false
+points:
+  enabled: true          # false → 隐藏积分卡，也不再请求控制台
+  autoCheckIn: true      # headless 启动成功后自动领一次每日奖励
 ```
 
 DuMate 把公开对话模型和内部管线混在一张表里（路由助手、校验器、embedding、OCR、六档自动路由）。`curated` 会把它们藏起来；**隐藏不等于禁用** —— 你手写的 id 照样转发。

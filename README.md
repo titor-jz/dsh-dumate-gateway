@@ -50,7 +50,14 @@ What works today:
 - **headless mode** starts only the two DuMate binaries the gateway needs — about 59 MB instead of
   a gigabyte — and starts nothing until a person presses **Start headless**; stopping it kills a
   pid only after confirming that pid still runs the DuMate image, and a panel warning appears when
-  the desktop app and these two processes are up at once, since both write one data directory.
+  the desktop app and these two processes are up at once, since both write one data directory;
+- **daily check-in without the window**: when a headless start succeeds the gateway claims DuMate's
+  daily login bonus once, and the panel shows the balance with a **Check in** button (no-op when
+  today is already claimed). It reads the session the desktop app stores in
+  `%APPDATA%\qianfan-desktop-app` and calls the same console endpoint the app's own button calls;
+  this is the one place outside the model path where the plugin talks to Baidu's console, it spends
+  no model quota, and it cannot work while the stored session has expired — the panel then says so
+  and asks for one sign-in in the desktop app.
 
 ![The DuMate gateway panel in the DSH right sidebar](docs/assets/sidebar-panel.png)
 
@@ -187,6 +194,9 @@ headless:
   baseProxyPort: 53231
   mainServerPort: 53232
   stopOnUnload: false
+points:
+  enabled: true          # false → hide the balance card and never call the console
+  autoCheckIn: true      # claim the daily bonus once after a successful headless start
 ```
 
 DuMate mixes its public chat models with internal plumbing (routing helpers, validators, embeddings,

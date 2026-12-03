@@ -12,8 +12,9 @@ export const HEADLESS_PATH = '/api/dumate-gateway/headless'
 /**
  * @param {object} options
  * @param {ReturnType<import('../upstream/headless.js').createHeadless> | null} options.headless
+ * @param {(() => void) | null} [options.onStarted] - runs after a backend that this route started answers
  */
-export function createHeadlessHandler({ headless = null } = {}) {
+export function createHeadlessHandler({ headless = null, onStarted = null } = {}) {
   return async function handleHeadless(request) {
     let body = null
     try {
@@ -45,6 +46,16 @@ export function createHeadlessHandler({ headless = null } = {}) {
       // from the state file, which is where the model table lives.
       setBaseURLOverride(started.baseURL ?? headlessBaseURL(headless.settings))
       invalidateCatalog()
+      // The daily check-in does not depend on these binaries, but "headless is
+      // now serving" is the moment a person expects the day to be claimed, and
+      // it is the only automatic path that claims anything.
+      if (onStarted !== null) {
+        try {
+          onStarted()
+        } catch {
+          // A points problem must not fail the start.
+        }
+      }
       return json(200, { ok: true, action: 'start', baseURL: started.baseURL, headless: await headless.status() })
     }
 

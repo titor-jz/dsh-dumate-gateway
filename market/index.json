@@ -41,8 +41,8 @@
         "zh": "DuMate 网关"
       },
       "description": {
-        "en": "Lists the live DuMate model table in the model selector, streams chat through it, and adds a loopback OpenAI/Anthropic gateway plus a right-sidebar dashboard.",
-        "zh": "把 DuMate 的实时模型表接进模型选择器并转发流式对话，另带一个只绑回环的 OpenAI/Anthropic 网关和右侧栏仪表盘。"
+        "en": "Lists the live DuMate model table in the model selector, streams chat through it, and adds a loopback OpenAI/Anthropic gateway, a right-sidebar dashboard and a daily check-in that works without the desktop window.",
+        "zh": "把 DuMate 的实时模型表接进模型选择器并转发流式对话，另带只绑回环的 OpenAI/Anthropic 网关、右侧栏仪表盘，以及不用开桌面窗口也能用的每日签到。"
       },
       "icon": "https://raw.githubusercontent.com/titor-jz/dsh-dumate-gateway/main/icon.svg",
       "author": "titor-jz",
@@ -66,6 +66,16 @@
         "sortKeys": {}
       },
       "versions": [
+        {
+          "version": "0.0.7",
+          "publishTimestamp": 1796302929,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1"
+          }
+        },
         {
           "version": "0.0.6",
           "publishTimestamp": 1795077187,

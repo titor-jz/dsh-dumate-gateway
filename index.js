@@ -7,8 +7,10 @@ import { createHeadless } from './src/upstream/headless.js'
 import { isReachable } from './src/upstream/health.js'
 import { streamChatCompletion } from './src/upstream/openai-client.js'
 import { createHeadlessHandler, HEADLESS_PATH } from './src/host/headless-route.js'
+import { createPointsHandler, POINTS_PATH } from './src/host/points-route.js'
 import { createStatusReader, statusResponse, STATUS_PATH } from './src/host/status-route.js'
 import { createTryHandler, TRY_PATH } from './src/host/try-route.js'
+import { createPoints } from './src/upstream/points.js'
 
 export const name = 'dsh-dumate-gateway'
 
@@ -41,6 +43,26 @@ export function apply(ctx, config) {
   // releases the route.
   ctx.effect(() => ctx.llm.registerAdapter([PROVIDER], adapter), 'dumate-gateway: llm adapter')
 
+  // Points: the daily check-in is an HTTPS call to the console with the cookie
+  // the app stored, so it does not need either backend. `autoCheckIn` (on by
+  // default) claims the day when headless mode starts; the panel card can also
+  // claim on demand. Both only ever claim once per day.
+  const pointsConfig = settings.points ?? {}
+  const points = pointsConfig.enabled === false
+    ? null
+    : createPoints({
+      appDataDir: typeof pointsConfig.appDataDir === 'string' ? pointsConfig.appDataDir : undefined,
+      logger: ctx.logger,
+    })
+  const autoCheckIn = points !== null && pointsConfig.autoCheckIn !== false
+  const checkInAfterStart = () => {
+    if (!autoCheckIn) return
+    // Fire and forget: a points failure must never fail the start.
+    points.ensureCheckedIn().catch(error => {
+      ctx.logger?.warn?.(`[dumate-gateway] check-in failed: ${error instanceof Error ? error.message : String(error)}`)
+    })
+  }
+
   // The sidebar panel fetches its status from the page's own origin: a request
   // to 127.0.0.1:7321 is cross-origin and the page may refuse it, while the
   // shared `/api` channel only answers the owner peer. `connection` is an
@@ -72,8 +94,19 @@ export function apply(ctx, config) {
       fetch: tryHandler,
     }), 'dumate-gateway: try route')
 
+    // Points: GET reads the balance and today's state, POST claims the bonus.
+    if (points !== null) {
+      const pointsHandler = createPointsHandler({ points })
+      inner.effect(() => inner.connection.fetch.register({
+        path: POINTS_PATH,
+        methods: ['GET', 'POST'],
+        requestBody: 'buffered',
+        fetch: pointsHandler,
+      }), 'dumate-gateway: points route')
+    }
+
     if (headless !== null) {
-      const headlessHandler = createHeadlessHandler({ headless })
+      const headlessHandler = createHeadlessHandler({ headless, onStarted: checkInAfterStart })
       inner.effect(() => inner.connection.fetch.register({
         path: HEADLESS_PATH,
         methods: ['POST'],
@@ -119,6 +152,7 @@ export function apply(ctx, config) {
             if (typeof baseURL === 'string') {
               setBaseURLOverride(baseURL)
               ctx.logger?.info?.(`[dumate-gateway] headless DuMate is serving ${baseURL}`)
+              checkInAfterStart()
             } else {
               ctx.logger?.info?.('[dumate-gateway] headless mode is on; the desktop app answered first, so nothing was started')
             }
