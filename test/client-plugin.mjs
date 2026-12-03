@@ -43,6 +43,38 @@ assert.deepEqual(module.inject, ['slots', 'locale', 'sidebarRight', 'sidebarRigh
 
 const registrations = []
 const disposers = []
+
+// The host locale service, trimmed to the three methods the panel uses. The
+// dictionaries the panel registers live here so the same tree can be rendered
+// in English (key fallback) and in Chinese (table hit).
+let panelDictionaries = null
+let activeLocale = ''
+const localeListeners = new Set()
+const locale = {
+  register(namespace, dictionaries) {
+    assert.equal(namespace, 'dumateGatewayPanel')
+    panelDictionaries = dictionaries
+    return () => {
+      panelDictionaries = null
+    }
+  },
+  bind(namespace) {
+    assert.equal(namespace, 'dumateGatewayPanel')
+    return (key, params) => {
+      const table = (panelDictionaries && panelDictionaries[activeLocale]) || {}
+      const text = typeof table[key] === 'string' ? table[key] : key
+      return text.replace(/\{(\w+)\}/g, (match, name) => (
+        params !== undefined && name in params ? String(params[name]) : match
+      ))
+    }
+  },
+  subscribe(listener) {
+    localeListeners.add(listener)
+    return () => {
+      localeListeners.delete(listener)
+    }
+  },
+}
 const ctx = {
   effect(fn) {
     const dispose = fn()
@@ -66,6 +98,7 @@ const ctx = {
       return () => {}
     },
   },
+  locale,
 }
 
 module.apply(ctx)
@@ -241,6 +274,22 @@ assert.equal(singleBackend.some(text => /desktop app is also running/i.test(text
 assert.equal(Panel.HeadlessCard({ headless: null, busy: false, error: null }), null,
   'with headless disabled the card stays off screen')
 
-assert.equal(disposers.length, 2, 'both registrations must return a disposer')
+assert.equal(disposers.length, 3, 'both registrations and the dictionary must return a disposer')
+
+// The panel follows the host language: with the host on English every key falls
+// back to itself (the assertions above), with the host on Chinese the dictionary
+// takes over. Editing one dictionary entry is enough to prove the switch.
+assert.ok(panelDictionaries?.zh, 'the panel registers a Chinese dictionary')
+assert.equal(Object.keys(panelDictionaries.zh).length > 80, true, 'the Chinese table covers the whole panel')
+activeLocale = 'zh'
+for (const listener of localeListeners) listener()
+const chinese = []
+walk(Panel({}), node => {
+  if (typeof node.children?.[0] === 'string') chinese.push(node.children[0])
+})
+for (const expected of ['今日', '首字延迟', '试一下', '探测']) {
+  assert.ok(chinese.includes(expected), 'the panel renders ' + expected + ' in Chinese')
+}
+assert.equal(chinese.some(text => text === 'Try it'), false, 'no English heading survives the switch')
 
 console.log('client plugin: registrations and render ok')

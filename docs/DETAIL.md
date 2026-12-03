@@ -20,6 +20,10 @@ through the standard harness chunk protocol.
   proxy accepts and ignores (see "Thinking control" below).
 - Reads the proxy address from the file DuMate writes on every launch, so a moving port needs no
   configuration.
+- Speaks the harness language: the panel registers its strings with the client locale service under
+  the `dumateGatewayPanel` namespace, keyed by the English sentence, and ships a Chinese table. An
+  unknown locale falls back to the key itself, so English needs no table; switching the language in
+  the host re-renders the panel through `ctx.locale.subscribe`.
 - When DuMate is not running at all, the catalog falls back to a single placeholder model that
   explains how to start the app instead of failing silently.
 - A loopback HTTP gateway on `127.0.0.1:7321` exposes the same upstream as OpenAI

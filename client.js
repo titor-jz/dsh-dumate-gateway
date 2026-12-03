@@ -30,6 +30,131 @@ window.__ModuleLoader__.load({
     const LATENCY_KEEP = 12
     const MODEL_KEY = 'dsh.dumate-gateway.model.v1'
     const ACCENT = '#4a7dff'
+    const PANEL_NS = 'dumateGatewayPanel'
+
+    // Keys are the English sentences with {placeholders}; a locale either has a
+    // translation or falls back to the key, so an English host needs no entry at
+    // all and no string can render as a missing-key marker.
+    const TEXT_ZH = {
+      'no samples yet': '还没有样本',
+      'First-token latency, recent samples': '首字延迟（最近若干次）',
+      'Headless DuMate': 'DuMate 无窗模式',
+      'DuMate is not running': 'DuMate 没在运行',
+      'Stop the two background processes this plugin started': '停止本插件启动的两个后台进程',
+      'Stopping…': '停止中…',
+      'Stop': '停止',
+      'Start the two DuMate background processes without the desktop window': '不开桌面窗口，只起 DuMate 的两个后台进程',
+      'Starting…': '启动中…',
+      'Start headless': '启动无窗模式',
+      'Two background processes are serving this gateway. The desktop window is not needed; memory stays around 60 MB instead of a gigabyte.': '两个后台进程正在为这个网关服务。不需要桌面窗口，内存约 60 MB，而不是一个 G。',
+      'Start only the two DuMate binaries this gateway needs — about 59 MB instead of the full app. The window stays closed.': '只启动这个网关需要的两个 DuMate 进程，约 59 MB，不用开整包。窗口保持关闭。',
+      'The DuMate desktop app is also running ({url}). Two backends share one data directory — close one of them to avoid trouble.': 'DuMate 桌面端也在运行（{url}）。两个后端共用同一个数据目录，建议关掉其中一个以免出问题。',
+      'Sign in to the DuMate app once first: headless mode reads the account it stored.': '先在 DuMate 桌面端登录一次：无窗模式读的是它存下的账号。',
+      'Points': '积分',
+      '{count} check-ins': '已签到 {count} 次',
+      'Points are unavailable right now.': '暂时拿不到积分数据。',
+      'points': '积分',
+      '{total} total · {used} used': '共 {total} · 已用 {used}',
+      'Checked in today': '今天已签到',
+      'Claim the daily check-in bonus': '领取今日签到奖励',
+      'Checking in…': '签到中…',
+      'Check in': '签到',
+      'Checked in.': '已签到。',
+      '{count} days logged': '已记录 {count} 天',
+      'Details': '详细信息',
+      'upstream': '上游',
+      'gateway': '网关',
+      'models': '模型',
+      'headless': '无窗模式',
+      'state file': '状态文件',
+      'reason': '原因',
+      'today': '今日',
+      'off': '未启用',
+      'running': '运行中',
+      'stopped': '已停止',
+      '{state} · ports {base}/{main}': '{state} · 端口 {base}/{main}',
+      '{count} · mode {mode}': '{count} · 模式 {mode}',
+      '{requests} req · {input} in / {output} out · {errors} err': '{requests} 次 · 输入 {input} / 输出 {output} · {errors} 错',
+      'No host': '无宿主',
+      'Online': '在线',
+      'Offline': '离线',
+      'Probing': '探测中',
+      '{count} models': '{count} 个模型',
+      'Refresh': '刷新',
+      'Read the host again now': '立即重新读取',
+      'Panel offline': '面板离线',
+      'The panel asked ': '面板请求了 ',
+      ' and then ': ' 和 ',
+      '. Make sure DSH runs and the plugin is enabled.': '，都没有响应。请确认 DSH 正在运行、插件已启用。',
+      'Today': '今日',
+      '{requests} req · {errors} err': '{requests} 次 · {errors} 错',
+      'tokens': 'tokens',
+      'Today {input} uncached tokens in, {cache} from cache, {output} out': '今日输入 {input} 未缓存 token，命中缓存 {cache}，输出 {output}',
+      'No requests yet today.': '今天还没有请求。',
+      'cached {count}': '缓存 {count}',
+      'in {count}': '输入 {count}',
+      'out {count}': '输出 {count}',
+      'last 7 days': '近 7 天',
+      'First token': '首字延迟',
+      'last': '最近',
+      'samples': '样本',
+      'Try it': '试一下',
+      'Send a 16-token ping and report whether the upstream answers': '发一个 16 token 的 ping，看看上游是否响应',
+      'Probing…': '探测中…',
+      'Probe': '探测',
+      'Ask something small…': '随便问一句…',
+      'Test message': '测试消息',
+      'Sending…': '发送中…',
+      'Send': '发送',
+      'Model': '模型',
+      'Model used by the test message': '测试消息使用的模型',
+      'Which model the test message goes to': '测试消息发给哪个模型',
+      'Auto (first model)': '自动（第一个模型）',
+      '{model} · first {first} · total {total}{usage}': '{model} · 首字 {first} · 总计 {total}{usage}',
+      ' · {input} in / {output} out': ' · 输入 {input} / 输出 {output}',
+      'Pinging the upstream…': '正在 ping 上游…',
+      '✓ Connected · {model} · first {first} · total {total}': '✓ 已连接 · {model} · 首字 {first} · 总计 {total}',
+      'Probe sends a 16-token ping; Send spends a real completion. Nothing leaves this panel until you click.': '探测只发 16 token；发送会真的消耗一次补全。不点按钮，不会发出任何请求。',
+      'Copy base URL': '复制地址',
+      'Copy curl': '复制 curl',
+      'No upstream yet': '还没有上游',
+      'base URL': '地址',
+      'curl example': 'curl 示例',
+      'copied {what}': '已复制{what}',
+      'Models ({count})': '模型（{count}）',
+      'read {time}': '读取于 {time}',
+      'Filter by id, name or modality': '按 id、名称或模态过滤',
+      'Filter models': '过滤模型',
+      'DuMate is not running. Start it with the button at the top, or open the desktop app; this panel follows within 15 seconds.': 'DuMate 没在运行。用上面的按钮启动，或打开桌面端；这个面板会在 15 秒内跟上。',
+      'The upstream is online but reports no models.': '上游在线，但没有报告任何模型。',
+      'No model matches “{query}”.': '没有匹配“{query}”的模型。',
+      'text + image': '文本 + 图片',
+      'text': '文本',
+      'Remove from favorites': '取消收藏',
+      'Add to favorites': '加入收藏',
+      'Unstar {id}': '取消收藏 {id}',
+      'Star {id}': '收藏 {id}',
+      '{id}\ncontext {window} · {modality}\nclick to copy the id': '{id}\n上下文 {window} · {modality}\n点击复制 id',
+      '{date} · {prompt} in ({cached} cached) + {output} out · {requests} requests': '{date} · 输入 {prompt}（缓存 {cached}）+ 输出 {output} · {requests} 次请求',
+      'Tokens per day over the last seven days; today {tokens}': '近 7 天每日 token 数；今天 {tokens}',
+      'Sun': '周日', 'Mon': '周一', 'Tue': '周二', 'Wed': '周三', 'Thu': '周四', 'Fri': '周五', 'Sat': '周六',
+      '(empty reply)': '（空回复）',
+      '(thinking only — the token budget ran out before any answer)': '（只有思考内容——token 预算在给出答案前用完了）',
+      'DuMate gateway': 'DuMate 网关',
+      'Upstream status and the models it offers': '上游状态与可用模型',
+    }
+
+    // Bound by apply(); until then every key resolves to itself, which keeps the
+    // offline registration test reading English literals.
+    let boundTranslate = null
+
+    function t(key, params) {
+      let out = typeof boundTranslate === 'function' ? boundTranslate(key, params) : key
+      if (params !== undefined && typeof out === 'string' && out.indexOf('{') !== -1) {
+        out = out.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+      }
+      return out
+    }
 
     const styles = {
       root: {
@@ -264,9 +389,9 @@ window.__ModuleLoader__.load({
     function shownAnswer(result) {
       if (typeof result?.text === 'string' && result.text !== '') return result.text
       if (typeof result?.reasoning === 'string' && result.reasoning !== '') {
-        return `${result.reasoning}\n\n(thinking only — the token budget ran out before any answer)`
+        return `${result.reasoning}\n\n${t('(thinking only — the token budget ran out before any answer)')}`
       }
-      return '(empty reply)'
+      return t('(empty reply)')
     }
 
     function localDayKey(date) {
@@ -449,7 +574,13 @@ window.__ModuleLoader__.load({
             fill: 'url(#dumate-gateway-out)',
             opacity: day.isToday ? 1 : 0.6,
           }) : null,
-          h('title', null, `${day.date} · ${promptOf(day)} in (${day.cacheReadTokens} cached) + ${day.outputTokens} out · ${day.requests} requests`)))
+          h('title', null, t('{date} · {prompt} in ({cached} cached) + {output} out · {requests} requests', {
+            date: day.date,
+            prompt: promptOf(day),
+            cached: day.cacheReadTokens,
+            output: day.outputTokens,
+            requests: day.requests,
+          }))))
       })
 
       const todayHeights = heightsOf(today)
@@ -460,7 +591,7 @@ window.__ModuleLoader__.load({
         viewBox: `0 0 ${width} ${height}`,
         preserveAspectRatio: 'xMidYMid meet',
         role: 'img',
-        'aria-label': `Tokens per day over the last seven days; today ${today.tokens}`,
+        'aria-label': t('Tokens per day over the last seven days; today {tokens}', { tokens: today.tokens }),
         style: { width: '100%', height: '88px', display: 'block', overflow: 'visible' },
       },
       h('defs', null,
@@ -528,14 +659,14 @@ window.__ModuleLoader__.load({
         fontWeight: day.isToday ? 650 : 400,
         fill: 'currentColor',
         opacity: day.isToday ? 0.95 : 0.4,
-      }, day.label)))
+      }, t(day.label))))
     }
 
     function LatencySpark({ points }) {
       const width = 120
       const height = 28
       if (points.length === 0) {
-        return h('span', { style: styles.dim }, 'no samples yet')
+        return h('span', { style: styles.dim }, t('no samples yet'))
       }
       const values = points.map(point => point.ms)
       const max = Math.max(1, ...values)
@@ -550,7 +681,7 @@ window.__ModuleLoader__.load({
         viewBox: `0 0 ${width} ${height}`,
         preserveAspectRatio: 'none',
         role: 'img',
-        'aria-label': 'First-token latency, recent samples',
+        'aria-label': t('First-token latency, recent samples'),
         style: { width: '120px', height: '28px', display: 'block', overflow: 'visible' },
       },
       h('polyline', {
@@ -575,16 +706,16 @@ window.__ModuleLoader__.load({
       if (headless === null || headless === undefined) return null
       return h(Card, null,
         h('div', { style: styles.cardHead },
-          h('p', { style: styles.label }, headless.running ? 'Headless DuMate' : 'DuMate is not running'),
+          h('p', { style: styles.label }, headless.running ? t('Headless DuMate') : t('DuMate is not running')),
           h('span', { style: styles.spacer }),
           headless.running
             ? h('button', {
               type: 'button',
               style: styles.ghost,
               disabled: busy,
-              title: 'Stop the two background processes this plugin started',
+              title: t('Stop the two background processes this plugin started'),
               onClick: onStop,
-            }, busy ? 'Stopping…' : 'Stop')
+            }, busy ? t('Stopping…') : t('Stop'))
             : h('button', {
               type: 'button',
               style: {
@@ -594,23 +725,23 @@ window.__ModuleLoader__.load({
                 opacity: busy ? 0.55 : 1,
               },
               disabled: busy,
-              title: 'Start the two DuMate background processes without the desktop window',
+              title: t('Start the two DuMate background processes without the desktop window'),
               onClick: onStart,
-            }, busy ? 'Starting…' : 'Start headless')),
+            }, busy ? t('Starting…') : t('Start headless'))),
         headless.running
           ? h('p', { style: styles.meta },
-            'Two background processes are serving this gateway. The desktop window is not needed; memory stays around 60 MB instead of a gigabyte.')
+            t('Two background processes are serving this gateway. The desktop window is not needed; memory stays around 60 MB instead of a gigabyte.'))
           : h('p', { style: styles.meta },
-            'Start only the two DuMate binaries this gateway needs — about 59 MB instead of the full app. The window stays closed.'),
+            t('Start only the two DuMate binaries this gateway needs — about 59 MB instead of the full app. The window stays closed.')),
         // Both backends up at once is the one state worth flagging: the desktop
         // app and these two processes write the same data directory, and nobody
         // has verified what DuMate does when that happens. Warn, never act.
         headless.running === true && typeof headless.desktopBaseURL === 'string'
           ? h('p', { style: styles.warn },
-            `The DuMate desktop app is also running (${headless.desktopBaseURL}). Two backends share one data directory — close one of them to avoid trouble.`)
+            t('The DuMate desktop app is also running ({url}). Two backends share one data directory — close one of them to avoid trouble.', { url: headless.desktopBaseURL }))
           : null,
         headless.signedIn === false
-          ? h('p', { style: styles.empty }, 'Sign in to the DuMate app once first: headless mode reads the account it stored.')
+          ? h('p', { style: styles.empty }, t('Sign in to the DuMate app once first: headless mode reads the account it stored.'))
           : null,
         error === null || error === undefined ? null : h('p', { style: styles.empty }, error))
     }
@@ -629,34 +760,34 @@ window.__ModuleLoader__.load({
 
       return h(Card, null,
         h('div', { style: styles.cardHead },
-          h('p', { style: styles.label }, 'Points'),
+          h('p', { style: styles.label }, t('Points')),
           h('span', { style: styles.spacer }),
-          login === null ? null : h('span', { style: styles.dim }, `${login.totalTimes} check-ins`)),
+          login === null ? null : h('span', { style: styles.dim }, t('{count} check-ins', { count: login.totalTimes }))),
         quota === null
-          ? h('p', { style: styles.empty }, 'Points are unavailable right now.')
+          ? h('p', { style: styles.empty }, t('Points are unavailable right now.'))
           : h('p', { style: styles.big },
             formatPoints(quota.available),
-            h('span', { style: styles.bigUnit }, 'points')),
+            h('span', { style: styles.bigUnit }, t('points'))),
         quota === null
           ? null
           : h('p', { style: styles.meta },
-            `${formatPoints(quota.total)} total · ${formatPoints(quota.used)} used`),
+            t('{total} total · {used} used', { total: formatPoints(quota.total), used: formatPoints(quota.used) })),
         h('div', { style: styles.actions },
           issued
-            ? h('span', { style: styles.chip }, 'Checked in today')
+            ? h('span', { style: styles.chip }, t('Checked in today'))
             : h('button', {
               type: 'button',
               style: busy
                 ? { ...styles.ghost, opacity: 0.55 }
                 : { ...styles.ghost, borderColor: ACCENT, color: ACCENT, opacity: 1 },
               disabled: busy,
-              title: 'Claim the daily check-in bonus',
+              title: t('Claim the daily check-in bonus'),
               onClick: onCheckIn,
-            }, busy ? 'Checking in…' : 'Check in'),
+            }, busy ? t('Checking in…') : t('Check in')),
           h('span', { style: styles.spacer }),
           login === null
             ? null
-            : h('span', { style: styles.dim }, `${login.signInDays.length} days logged`)),
+            : h('span', { style: styles.dim }, t('{count} days logged', { count: login.signInDays.length }))),
         message === null || message === ''
           ? null
           : h('p', { style: claim?.phase === 'error' ? styles.warn : styles.meta }, message))
@@ -665,6 +796,13 @@ window.__ModuleLoader__.load({
     // ------------------------------------------------------------------ panel
 
     function Panel() {
+      // Re-render on a host language switch: t() itself reads the active locale
+      // on every call, this only makes React ask again.
+      const [, tickLocale] = React.useState(0)
+      React.useEffect(() => {
+        const unsubscribe = Panel.subscribeLocale?.(() => tickLocale(value => value + 1))
+        return typeof unsubscribe === 'function' ? unsubscribe : undefined
+      }, [])
       const [state, setState] = React.useState({
         phase: 'loading',
         health: null,
@@ -908,7 +1046,7 @@ window.__ModuleLoader__.load({
               pointsBusy: false,
               pointsClaim: {
                 phase: payload?.ok === true ? 'done' : 'error',
-                message: payload?.message ?? (response.ok ? 'Checked in.' : `points route returned ${response.status}`),
+                message: payload?.message ?? (response.ok ? t('Checked in.') : `points route returned ${response.status}`),
               },
             }))
           }
@@ -984,14 +1122,14 @@ window.__ModuleLoader__.load({
       const latency = state.latency
       const lastLatency = latency.length === 0 ? null : latency[latency.length - 1].ms
       const median = percentile(latency.map(point => point.ms), 0.5)
-      const statusLabel = state.phase === 'error' ? 'No host' : online === true ? 'Online' : online === false ? 'Offline' : 'Probing'
+      const statusLabel = state.phase === 'error' ? t('No host') : online === true ? t('Online') : online === false ? t('Offline') : t('Probing')
 
       const refresh = h('button', {
         type: 'button',
         style: styles.ghost,
         onClick: load,
-        title: 'Read the host again now',
-      }, 'Refresh')
+        title: t('Read the host again now'),
+      }, t('Refresh'))
 
       return h('div', { style: styles.root },
 
@@ -999,21 +1137,21 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.strip },
           h(Dot, { online }),
           h('p', { style: styles.statusText }, statusLabel),
-          online === true ? h('span', { style: styles.chip }, `${total} models`) : null,
-          headlessState?.running === true ? h('span', { style: styles.chip }, 'headless') : null,
+          online === true ? h('span', { style: styles.chip }, t('{count} models', { count: total })) : null,
+          headlessState?.running === true ? h('span', { style: styles.chip }, t('headless')) : null,
           h('span', { style: styles.spacer }),
           h('span', { style: styles.dim }, gatewayUp ? `v${health.gateway.version}` : ''),
           refresh),
 
         state.phase === 'error'
           ? h(Card, null,
-            h('p', { style: styles.label }, 'Panel offline'),
+            h('p', { style: styles.label }, t('Panel offline')),
             h('p', { style: styles.empty },
-              'The panel asked ',
+              t('The panel asked '),
               h('code', { style: styles.mono }, STATUS),
-              ' and then ',
+              t(' and then '),
               h('code', { style: styles.mono }, GATEWAY),
-              '. Make sure DSH runs and the plugin is enabled.'),
+              t('. Make sure DSH runs and the plugin is enabled.')),
             h('p', { style: { ...styles.empty, ...styles.mono } }, state.error ?? ''),
             h('div', { style: styles.actions }, refresh))
           : null,
@@ -1035,31 +1173,35 @@ window.__ModuleLoader__.load({
         // ------------------------------------------------------------ usage card
         h(Card, null,
           h('div', { style: styles.cardHead },
-            h('p', { style: styles.label }, 'Today'),
+            h('p', { style: styles.label }, t('Today')),
             h('span', { style: styles.spacer }),
-            h('span', { style: styles.dim }, `${today.requests} req · ${today.errors} err`)),
+            h('span', { style: styles.dim }, t('{requests} req · {errors} err', { requests: today.requests, errors: today.errors }))),
           h('p', { style: styles.big },
             formatTokens(today.tokens),
-            h('span', { style: styles.bigUnit }, 'tokens')),
+            h('span', { style: styles.bigUnit }, t('tokens'))),
           h('div', {
             style: styles.propTrack,
             role: 'img',
-            'aria-label': `Today ${today.inputTokens} uncached tokens in, ${today.cacheReadTokens} from cache, ${today.outputTokens} out`,
+            'aria-label': t('Today {input} uncached tokens in, {cache} from cache, {output} out', {
+              input: today.inputTokens,
+              cache: today.cacheReadTokens,
+              output: today.outputTokens,
+            }),
           },
           today.cacheReadTokens > 0 ? h('span', { style: { ...styles.propCache, flex: String(today.cacheReadTokens) } }) : null,
           today.inputTokens > 0 ? h('span', { style: { ...styles.propIn, flex: String(today.inputTokens) } }) : null,
           today.outputTokens > 0 ? h('span', { style: { ...styles.propOut, flex: String(today.outputTokens) } }) : null),
           today.tokens === 0
-            ? h('p', { style: styles.meta }, 'No requests yet today.')
+            ? h('p', { style: styles.meta }, t('No requests yet today.'))
             : h('div', { style: styles.legendRow },
               h('span', { style: styles.legend },
-                h('span', { style: styles.dotCache }), `cached ${formatTokens(today.cacheReadTokens)}`),
+                h('span', { style: styles.dotCache }), t('cached {count}', { count: formatTokens(today.cacheReadTokens) })),
               h('span', { style: styles.legend },
-                h('span', { style: styles.dotIn }), `in ${formatTokens(today.inputTokens)}`),
+                h('span', { style: styles.dotIn }), t('in {count}', { count: formatTokens(today.inputTokens) })),
               h('span', { style: styles.legend },
-                h('span', { style: styles.dotOut }), `out ${formatTokens(today.outputTokens)}`),
+                h('span', { style: styles.dotOut }), t('out {count}', { count: formatTokens(today.outputTokens) })),
               h('span', { style: styles.spacer }),
-              h('span', { style: styles.dim }, 'last 7 days')),
+              h('span', { style: styles.dim }, t('last 7 days'))),
           h(UsageChart, { series })),
 
         // ----------------------------------------------------------- points card
@@ -1075,18 +1217,18 @@ window.__ModuleLoader__.load({
         // ---------------------------------------------------------- latency card
         h(Card, null,
           h('div', { style: styles.cardHead },
-            h('p', { style: styles.label }, 'First token'),
+            h('p', { style: styles.label }, t('First token')),
             h('span', { style: styles.spacer }),
             h(LatencySpark, { points: latency })),
           h('div', { style: styles.row },
-            h(Stat, { label: 'last', value: formatMs(lastLatency) }),
+            h(Stat, { label: t('last'), value: formatMs(lastLatency) }),
             h(Stat, { label: 'p50', value: formatMs(median) }),
-            h(Stat, { label: 'samples', value: String(latency.length) }))),
+            h(Stat, { label: t('samples'), value: String(latency.length) }))),
 
         // -------------------------------------------------------------- try card
         h(Card, null,
           h('div', { style: styles.cardHead },
-            h('p', { style: styles.label }, 'Try it'),
+            h('p', { style: styles.label }, t('Try it')),
             h('span', { style: styles.spacer }),
             h('button', {
               type: 'button',
@@ -1094,16 +1236,16 @@ window.__ModuleLoader__.load({
                 ? { ...styles.ghost, opacity: 0.55 }
                 : { ...styles.ghost, borderColor: ACCENT, color: ACCENT, opacity: 1 },
               disabled: state.probe?.phase === 'running',
-              title: 'Send a 16-token ping and report whether the upstream answers',
+              title: t('Send a 16-token ping and report whether the upstream answers'),
               onClick: probeNow,
-            }, state.probe?.phase === 'running' ? 'Probing…' : 'Probe')),
+            }, state.probe?.phase === 'running' ? t('Probing…') : t('Probe'))),
           h('div', { style: styles.actions },
             h('input', {
               type: 'text',
               style: { ...styles.input, flex: '1 1 140px' },
-              placeholder: 'Ask something small…',
+              placeholder: t('Ask something small…'),
               value: state.prompt,
-              'aria-label': 'Test message',
+              'aria-label': t('Test message'),
               onChange: event => setState(prev => ({ ...prev, prompt: event.target.value })),
               onKeyDown: event => {
                 if (event.key === 'Enter') send()
@@ -1116,21 +1258,21 @@ window.__ModuleLoader__.load({
                 : styles.send,
               disabled: state.attempt?.phase === 'running',
               onClick: send,
-            }, state.attempt?.phase === 'running' ? 'Sending…' : 'Send')),
+            }, state.attempt?.phase === 'running' ? t('Sending…') : t('Send'))),
           h('div', { style: styles.modelPick },
-            h('span', { style: styles.dim }, 'Model'),
+            h('span', { style: styles.dim }, t('Model')),
             h('select', {
               style: styles.select,
               value: state.model,
-              'aria-label': 'Model used by the test message',
-              title: 'Which model the test message goes to',
+              'aria-label': t('Model used by the test message'),
+              title: t('Which model the test message goes to'),
               onChange: event => {
                 const model = event.target.value
                 writeString(MODEL_KEY, model)
                 setState(prev => ({ ...prev, model }))
               },
             },
-            h('option', { value: '' }, 'Auto (first model)'),
+            h('option', { value: '' }, t('Auto (first model)')),
             state.models.map(model => h('option', { key: model.id, value: model.id },
               model.name && model.name !== model.id ? `${model.name} — ${model.id}` : model.id)))),
           state.attempt?.phase === 'done'
@@ -1138,14 +1280,17 @@ window.__ModuleLoader__.load({
             : null,
           state.attempt?.phase === 'done'
             ? h('p', { style: { ...styles.dim, ...styles.mono } },
-              state.attempt.result.model ?? '',
-              ' · first ',
-              formatMs(state.attempt.result.first_token_ms),
-              ' · total ',
-              formatMs(state.attempt.result.total_ms),
-              state.attempt.result.usage
-                ? ` · ${formatTokens(state.attempt.result.usage.inputTokens)} in / ${formatTokens(state.attempt.result.usage.outputTokens)} out`
-                : '')
+              t('{model} · first {first} · total {total}{usage}', {
+                model: state.attempt.result.model ?? '',
+                first: formatMs(state.attempt.result.first_token_ms),
+                total: formatMs(state.attempt.result.total_ms),
+                usage: state.attempt.result.usage
+                  ? t(' · {input} in / {output} out', {
+                    input: formatTokens(state.attempt.result.usage.inputTokens),
+                    output: formatTokens(state.attempt.result.usage.outputTokens),
+                  })
+                  : '',
+              }))
             : null,
           state.attempt?.phase === 'error'
             ? h('p', { style: styles.empty }, state.attempt.error)
@@ -1153,34 +1298,33 @@ window.__ModuleLoader__.load({
           state.probe === null
             ? null
             : state.probe.phase === 'running'
-              ? h('p', { style: styles.dim }, 'Pinging the upstream…')
+              ? h('p', { style: styles.dim }, t('Pinging the upstream…'))
               : state.probe.phase === 'error'
                 ? h('p', { style: { ...styles.empty, margin: 0 } }, '\u2717 ', state.probe.error)
                 : h('p', { style: { ...styles.dim, margin: 0 } },
-                  '\u2713 Connected \u00b7 ',
-                  state.probe.result.model ?? 'auto',
-                  ' \u00b7 first ',
-                  formatMs(state.probe.result.first_token_ms),
-                  ' \u00b7 total ',
-                  formatMs(state.probe.result.total_ms)),
-          h('p', { style: styles.dim }, 'Probe sends a 16-token ping; Send spends a real completion. Nothing leaves this panel until you click.')),
+                  t('✓ Connected · {model} · first {first} · total {total}', {
+                    model: state.probe.result.model ?? 'auto',
+                    first: formatMs(state.probe.result.first_token_ms),
+                    total: formatMs(state.probe.result.total_ms),
+                  })),
+          h('p', { style: styles.dim }, t('Probe sends a 16-token ping; Send spends a real completion. Nothing leaves this panel until you click.'))),
 
         // ------------------------------------------------------- quick actions
         h('div', { style: styles.actions },
           h('button', {
             type: 'button',
             style: styles.ghost,
-            title: baseURL ?? 'No upstream yet',
-            onClick: () => copy(baseURL ?? '', 'base URL'),
-          }, 'Copy base URL'),
+            title: baseURL ?? t('No upstream yet'),
+            onClick: () => copy(baseURL ?? '', t('base URL')),
+          }, t('Copy base URL')),
           h('button', {
             type: 'button',
             style: styles.ghost,
             onClick: () => copy(
               `curl -N ${GATEWAY}/v1/chat/completions \\\n  -H 'content-type: application/json' \\\n  -d '{"model":"<id>","messages":[{"role":"user","content":"hi"}],"stream":true}'`,
-              'curl example'),
-          }, 'Copy curl'),
-          state.copied === null ? null : h('span', { style: styles.dim }, `copied ${state.copied}`)),
+              t('curl example')),
+          }, t('Copy curl')),
+          state.copied === null ? null : h('span', { style: styles.dim }, t('copied {what}', { what: state.copied }))),
 
         // ------------------------------------------------------- models drawer
         h('div', { style: { ...styles.card, gap: '6px' } },
@@ -1191,45 +1335,49 @@ window.__ModuleLoader__.load({
             onClick: () => setState(prev => ({ ...prev, showModels: !prev.showModels })),
           },
           h('span', { style: styles.caret }, state.showModels ? '▾' : '▸'),
-          h('p', { style: styles.label }, `Models (${state.models.length})`),
+          h('p', { style: styles.label }, t('Models ({count})', { count: state.models.length })),
           h('span', { style: styles.spacer }),
-          online === true ? h('span', { style: styles.dim }, `read ${state.readAt === null ? '—' : state.readAt.toLocaleTimeString()}`) : null),
+          online === true ? h('span', { style: styles.dim }, t('read {time}', { time: state.readAt === null ? '—' : state.readAt.toLocaleTimeString() })) : null),
 
           state.showModels
             ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
               h('input', {
                 type: 'search',
                 style: styles.search,
-                placeholder: 'Filter by id, name or modality',
+                placeholder: t('Filter by id, name or modality'),
                 value: state.query,
-                'aria-label': 'Filter models',
+                'aria-label': t('Filter models'),
                 onChange: event => setState(prev => ({ ...prev, query: event.target.value })),
               }),
               state.models.length === 0
                 ? h('p', { style: styles.empty }, online === false
-                  ? 'DuMate is not running. Start it with the button at the top, or open the desktop app; this panel follows within 15 seconds.'
-                  : 'The upstream is online but reports no models.')
+                  ? t('DuMate is not running. Start it with the button at the top, or open the desktop app; this panel follows within 15 seconds.')
+                  : t('The upstream is online but reports no models.'))
                 : null,
               ordered.length === 0 && state.models.length > 0
-                ? h('p', { style: styles.empty }, `No model matches “${state.query}”.`)
+                ? h('p', { style: styles.empty }, t('No model matches “{query}”.', { query: state.query }))
                 : null,
               h('ul', { style: styles.list }, ordered.map(model => {
                 const modality = Array.isArray(model.input_modalities) && model.input_modalities.includes('image')
-                  ? 'text + image'
-                  : 'text'
+                  ? t('text + image')
+                  : t('text')
                 const isStarred = state.favorites.includes(model.id)
                 return h('li', { key: model.id, style: { display: 'flex', alignItems: 'center', gap: '3px' } },
                   h('button', {
                     type: 'button',
                     style: styles.star,
-                    title: isStarred ? 'Remove from favorites' : 'Add to favorites',
-                    'aria-label': isStarred ? `Unstar ${model.id}` : `Star ${model.id}`,
+                    title: isStarred ? t('Remove from favorites') : t('Add to favorites'),
+                    'aria-label': isStarred ? t('Unstar {id}', { id: model.id }) : t('Star {id}', { id: model.id }),
                     onClick: () => star(model.id),
                   }, isStarred ? '★' : '☆'),
                   h('button', {
                     type: 'button',
                     style: styles.modelRow,
-                    title: `${model.id}\ncontext ${formatWindow(model.context_window)} · ${modality}\nclick to copy the id`,
+                    title: t('{id}\ncontext {window} · {modality}\nclick to copy the id', {
+                      id: model.id,
+                      window: formatWindow(model.context_window),
+                      modality,
+                    }),
                     onClick: () => copy(model.id, model.id),
                   },
                   h('span', { style: styles.modelName }, model.id),
@@ -1246,30 +1394,39 @@ window.__ModuleLoader__.load({
             onClick: () => setState(prev => ({ ...prev, showDetails: !prev.showDetails })),
           },
           h('span', { style: styles.caret }, state.showDetails ? '▾' : '▸'),
-          h('p', { style: styles.label }, 'Details')),
+          h('p', { style: styles.label }, t('Details'))),
 
           state.showDetails
             ? h('div', { style: styles.detailsRow },
-              h('span', { style: styles.detailsKey }, 'upstream'),
+              h('span', { style: styles.detailsKey }, t('upstream')),
               h('span', { ...styles.detailsValue, style: { ...styles.detailsValue, ...styles.mono } }, baseURL ?? '—'),
-              h('span', { style: styles.detailsKey }, 'gateway'),
+              h('span', { style: styles.detailsKey }, t('gateway')),
               h('span', { style: { ...styles.detailsValue, ...styles.mono } }, `${GATEWAY} · v${health?.gateway?.version ?? '?'}`),
-              h('span', { style: styles.detailsKey }, 'models'),
-              h('span', { style: styles.detailsValue }, `${total} · mode ${modelsMode ?? '?'}`),
-              h('span', { style: styles.detailsKey }, 'headless'),
+              h('span', { style: styles.detailsKey }, t('models')),
+              h('span', { style: styles.detailsValue }, t('{count} · mode {mode}', { count: total, mode: modelsMode ?? '?' })),
+              h('span', { style: styles.detailsKey }, t('headless')),
               h('span', { style: styles.detailsValue },
                 headlessState === null
-                  ? 'off'
-                  : `${headlessState.running ? 'running' : 'stopped'} · ports ${headlessState.baseProxyPort}/${headlessState.mainServerPort}`),
-              h('span', { style: styles.detailsKey }, 'state file'),
+                  ? t('off')
+                  : t('{state} · ports {base}/{main}', {
+                    state: headlessState.running ? t('running') : t('stopped'),
+                    base: headlessState.baseProxyPort,
+                    main: headlessState.mainServerPort,
+                  })),
+              h('span', { style: styles.detailsKey }, t('state file')),
               h('span', { style: { ...styles.detailsValue, ...styles.mono }, title: configPath ?? '' }, configPath ?? '—'),
-              reason === null ? null : h('span', { style: styles.detailsKey }, 'reason'),
+              reason === null ? null : h('span', { style: styles.detailsKey }, t('reason')),
               reason === null ? null : h('span', { style: styles.detailsValue }, reason),
-              h('span', { style: styles.detailsKey }, 'today'),
+              h('span', { style: styles.detailsKey }, t('today')),
               h('span', { style: styles.detailsValue },
                 usage === null
                   ? '—'
-                  : `${usage.requests} req · ${formatTokens(usage.input_tokens)} in / ${formatTokens(usage.output_tokens)} out · ${usage.errors} err`))
+                  : t('{requests} req · {input} in / {output} out · {errors} err', {
+                    requests: usage.requests,
+                    input: formatTokens(usage.input_tokens),
+                    output: formatTokens(usage.output_tokens),
+                    errors: usage.errors,
+                  })))
             : null))
     }
 
@@ -1278,6 +1435,18 @@ window.__ModuleLoader__.load({
       // client packages this module needs loaded first.
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
+        if (ctx.locale !== undefined && typeof ctx.locale.register === 'function') {
+          ctx.effect(() => {
+            boundTranslate = ctx.locale.bind(PANEL_NS)
+            const dispose = ctx.locale.register(PANEL_NS, { zh: TEXT_ZH })
+            return () => {
+              boundTranslate = null
+              dispose()
+            }
+          }, 'dumate-gateway: panel dictionaries')
+          Panel.subscribeLocale = callback => ctx.locale.subscribe(callback)
+        }
+
         ctx.effect(() => ctx.sidebarRightTabs.register({
           id: TAB_ID,
           kind: KIND,
@@ -1289,8 +1458,8 @@ window.__ModuleLoader__.load({
             order: 60,
             // The guide renders `entry.title()` and `entry.description?.()`: both
             // must be functions, not strings, or the whole guide body throws.
-            title: () => 'DuMate gateway',
-            description: () => 'Upstream status and the models it offers',
+            title: () => t('DuMate gateway'),
+            description: () => t('Upstream status and the models it offers'),
           }],
         }), 'dumate-gateway: sidebar tab type')
 

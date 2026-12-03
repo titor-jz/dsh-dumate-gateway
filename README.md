@@ -47,6 +47,9 @@ What works today:
 - a **one-click Probe** answers "is it connected right now?" with a 16-token ping, reporting the
   model it reached and first-token/total latency — or the exact reason it failed, without spending
   a real completion;
+- the panel speaks the harness language: every string goes through the client locale service, so it
+  follows Settings → Appearance (English is the fallback, Chinese is built in) and switches without
+  a reload;
 - **headless mode** starts only the two DuMate binaries the gateway needs — about 59 MB instead of
   a gigabyte — and starts nothing until a person presses **Start headless**; stopping it kills a
   pid only after confirming that pid still runs the DuMate image, and a panel warning appears when
