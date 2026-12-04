@@ -168,6 +168,7 @@ export function createHeadless({
   spawn = spawnChild,
   createProcess = null,
   reachable = isReachable,
+  listen = listeningPids,
   settings = headlessSettings(config, env),
 } = {}) {
   let starting = null
@@ -345,8 +346,8 @@ export function createHeadless({
       // when `netstat` is unavailable, which `stop` then resolves by port.
       writeState({
         startedAt: Date.now(),
-        baseProxyPid: listeningPids(settings.baseProxyPort)[0] ?? proxy.pid,
-        mainServerPid: listeningPids(settings.mainServerPort)[0] ?? server.pid,
+        baseProxyPid: listen(settings.baseProxyPort)[0] ?? proxy.pid,
+        mainServerPid: listen(settings.mainServerPort)[0] ?? server.pid,
         baseProxyPort: settings.baseProxyPort,
         mainServerPort: settings.mainServerPort,
         appVersion: version,
@@ -387,7 +388,7 @@ export function createHeadless({
       [state?.mainServerPort ?? settings.mainServerPort, 'dumate-main-server'],
       [state?.baseProxyPort ?? settings.baseProxyPort, 'dumate-base-proxy'],
     ]) {
-      for (const pid of listeningPids(port)) killTree(pid, expected)
+      for (const pid of listen(port)) killTree(pid, expected)
     }
     // The binaries also stop on their own when the desktop app takes their
     // data directory, so a missing process is a success, not an error.

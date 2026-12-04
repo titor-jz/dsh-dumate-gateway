@@ -56,6 +56,26 @@ export class GatewayAdapter {
     return undefined
   }
 
+  /**
+   * Declare no provider-side image surcharge. The DuMate proxy does not tell us
+   * what an image costs, so the harness must price it with its own neutral
+   * estimate. The base adapter answers `undefined` here too; the method has to
+   * exist because the harness calls it unguarded while compacting history that
+   * contains images.
+   */
+  imageRequestPricing() {
+    return undefined
+  }
+
+  /**
+   * Forward images exactly as normalized: the gateway passes the bytes to the
+   * proxy unchanged, so the request projection keeps the source dimensions and
+   * byte size (the base adapter's default behaviour).
+   */
+  imageRequestTarget(_provider, _model, image) {
+    return { width: image.width, height: image.height, maxBytes: image.bytes }
+  }
+
   async listModels(provider) {
     const catalog = this.catalog()
     if (catalog === null || catalog.models.length === 0) {

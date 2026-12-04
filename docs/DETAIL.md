@@ -20,6 +20,11 @@ through the standard harness chunk protocol.
   proxy accepts and ignores (see "Thinking control" below).
 - Reads the proxy address from the file DuMate writes on every launch, so a moving port needs no
   configuration.
+- Declares the harness adapter contract in full: the class is structural rather than extending
+  `LlmAdapter`, so it carries the base hooks the harness calls without a guard (`providerInfo`,
+  `providerRetryPolicy`, `imageRequestPricing`, `imageRequestTarget`, `listModels`, `resolveModel`).
+  `test/adapter-shape.mjs` pins that surface; a missing hook used to crash context compaction with
+  `imageRequestPricing is not a function`.
 - Speaks the harness language: the panel registers its strings with the client locale service under
   the `dumateGatewayPanel` namespace, keyed by the English sentence, and ships a Chinese table. An
   unknown locale falls back to the key itself, so English needs no table; switching the language in

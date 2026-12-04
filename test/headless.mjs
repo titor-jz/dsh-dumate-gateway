@@ -129,6 +129,9 @@ const headless = createHeadless({
   logger: { info: () => {}, warn: () => {} },
   createProcess: fakeCreate,
   reachable: fakeReachable,
+  // The real machine may already have a headless pair on the default ports;
+  // the test asserts launcher behaviour, so the listener lookup must be inert.
+  listen: () => [],
 })
 
 assert.deepEqual(await headless.status(), {
