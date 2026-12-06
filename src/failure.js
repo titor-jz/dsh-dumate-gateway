@@ -39,6 +39,15 @@ export function failureFromResponse(status, bodyText) {
     // A non-JSON body stays as its truncated text.
   }
 
+  // The Baidu distributor wraps its own JSON into the message text when it has
+  // no channel for a catalogued model ("model_not_found", "No available channel
+  // for model X"). Retry cannot fix that, so fail fast as UNKNOWN_MODEL instead
+  // of a retryable SERVER failure. Checked on the final message so both the JSON
+  // and plain-text shapes are covered.
+  if (code === undefined && status >= 500 && /model_not_found|no available channel/i.test(message)) {
+    code = 'UNKNOWN_MODEL'
+  }
+
   if (code === undefined) {
     if (status === 400) code = 'INVALID_REQUEST'
     else if (status === 401 || status === 403) code = 'AUTH'

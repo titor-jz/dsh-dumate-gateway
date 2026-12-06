@@ -107,6 +107,7 @@ async function handleHealth(req, res, deps) {
       baseURL: catalog?.baseURL ?? null,
       online,
       models: catalog?.models.length ?? 0,
+      ...(catalog?.cloud === true ? { cloud: true } : {}),
     },
   })
 }

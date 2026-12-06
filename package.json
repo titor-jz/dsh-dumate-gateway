@@ -1,6 +1,6 @@
 {
   "name": "dsh-dumate-gateway",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "type": "module",
   "description": "Use locally running OpenAI-compatible model services (DuMate first) from DeepSeek Harness. Unofficial, not affiliated with Baidu.",
   "license": "MIT",
@@ -17,6 +17,7 @@
     "index.js",
     "client.js",
     "src",
+    "models.cloud.json",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

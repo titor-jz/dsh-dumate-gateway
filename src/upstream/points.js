@@ -10,9 +10,10 @@
 // button does (`POST /api/dumate/points/loginBonus`), so this module does the
 // same thing without the Electron window. It does not need the headless backend
 // either: the check-in is an HTTPS call to console.bce.baidu.com, not to the
-// two local binaries. Cookies expire on their own schedule and only the app
-// refreshes them, which is why a stale session reports a clear error instead of
-// pretending the day was claimed.
+// two local binaries. Cookies expire on their own schedule; a stale session
+// reports a clear error instead of pretending the day was claimed, and the
+// check-in can renew it headlessly through `refreshSession` (see
+// session-refresh.js) — no desktop app required.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import crypto from 'node:crypto'
@@ -26,6 +27,9 @@ export const PATHS = {
   loginBonus: '/api/dumate/points/loginBonus',
   loginBonusInfo: '/api/dumate/points/loginBonusInfo',
   quota: '/api/dumate/points/quota_overview',
+  // Per-request spend ledger; the range total comes back in `consumedPoints`
+  // even with `limit=1`, so "today" costs one call and no paging.
+  usageRecords: '/api/dumate/points/records/usage',
 }
 
 /** Raised for anything the panel should show as a sentence, not a stack. */
@@ -53,14 +57,12 @@ export function defaultAppDataDir(env = process.env) {
 }
 
 /**
- * Rebuild the credentials the app sends to the console: the Cookie header and
- * the `csrftoken` header, which the app derives from its `bce-user-info` cookie
- * (see app.asar `extractCsrfToken` — the value without its quotes).
+ * Read and decrypt the cookie list the desktop app stores.
  *
  * @param {string} appDataDir
- * @returns {{cookie: string, csrftoken: string}}
+ * @returns {any[]} the cookie records, exactly as the app wrote them
  */
-export function readCredentials(appDataDir) {
+export function readCookieList(appDataDir) {
   const keyPath = join(appDataDir, '.cookie-key')
   const authPath = join(appDataDir, 'auth.json')
 
@@ -107,7 +109,18 @@ export function readCredentials(appDataDir) {
   if (!Array.isArray(cookies)) {
     throw new PointsError('cookies-unreadable', 'The stored DuMate cookies are not a list.')
   }
+  return cookies
+}
 
+/**
+ * Rebuild the credentials the app sends to the console: the Cookie header and
+ * the `csrftoken` header, which the app derives from its `bce-user-info` cookie
+ * (see app.asar `extractCsrfToken` — the value without its quotes).
+ *
+ * @param {any[]} cookies
+ * @returns {{cookie: string, csrftoken: string}}
+ */
+export function credentialsFromCookies(cookies) {
   const parts = []
   let csrftoken = ''
   for (const cookie of cookies) {
@@ -122,6 +135,16 @@ export function readCredentials(appDataDir) {
   }
 
   return { cookie: parts.join('; '), csrftoken }
+}
+
+/**
+ * Read, decrypt and rebuild the credentials in one step.
+ *
+ * @param {string} appDataDir
+ * @returns {{cookie: string, csrftoken: string}}
+ */
+export function readCredentials(appDataDir) {
+  return credentialsFromCookies(readCookieList(appDataDir))
 }
 
 /**
@@ -207,6 +230,9 @@ export function consoleRequest(origin, path, options) {
  * @param {string | null} [options.appDataDir]
  * @param {string} [options.origin]
  * @param {(origin: string, path: string, options: {method?: string, body?: unknown, cookie: string}) => Promise<ConsoleReply>} [options.request]
+ * @param {() => Promise<{cookie: string, csrftoken: string}> | null} [options.refreshSession]
+ *   Renews the stale console session headlessly; when present, a `login-expired`
+ *   claim renews once and retries instead of asking for the desktop app.
  * @param {{info?: Function, warn?: Function} | null} [options.logger]
  */
 export function createPoints(options = {}) {
@@ -214,6 +240,7 @@ export function createPoints(options = {}) {
     appDataDir = defaultAppDataDir(),
     origin = CONSOLE_ORIGIN,
     request = consoleRequest,
+    refreshSession = null,
     logger = null,
   } = options
 
@@ -328,53 +355,114 @@ export function createPoints(options = {}) {
   }
 
   /**
-   * Balance + check-in state in one payload for the panel.
-   * Never throws: a failure becomes `{ok:false, error, message}`.
+   * Points spent since local midnight, from the per-request usage ledger.
+   * `limit=1` is enough: the endpoint returns the range's `consumedPoints`
+   * regardless of how many rows are listed, and the row count would otherwise
+   * force paging. `requests` is the number of billed calls today.
+   */
+  async function readTodayUsed(nowMs = Date.now()) {
+    const start = startOfLocalDay(nowMs)
+    const end = Math.floor(nowMs / 1000)
+    const query = `${PATHS.usageRecords}?startAt=${start}&endAt=${end}&page=1&limit=1`
+    const result = await call(query)
+    return {
+      used: Math.round(numberOr(result?.consumedPoints) * 100) / 100,
+      requests: numberOr(result?.totalCount),
+      since: start * 1000,
+      readAt: nowMs,
+    }
+  }
+
+  /** Unix seconds at local midnight for `nowMs`. */
+  function startOfLocalDay(nowMs) {
+    const date = new Date(nowMs)
+    return Math.floor(new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / 1000)
+  }
+
+  /**
+   * Balance + check-in state + today's spend in one payload for the panel.
+   * Never throws: a failure becomes `{ok:false, error, message}`. The "today"
+   * read is best-effort — a failure there still returns balance and login.
    */
   async function status() {
     try {
       const [quota, login] = await Promise.all([readQuota(), readLogin()])
+      const today = await readTodayUsed().catch(error => {
+        const points = asPointsError(error)
+        logger?.warn?.(`[dumate-gateway] today's points unreadable: ${points.message}`)
+        return null
+      })
       lastError = null
       lastReadAt = Date.now()
-      return { ok: true, quota, login, checkedAt: lastReadAt, error: null, message: null }
+      return { ok: true, quota, login, today, checkedAt: lastReadAt, error: null, message: null }
     } catch (error) {
       const points = asPointsError(error)
       lastError = points
-      return { ok: false, quota: null, login: null, checkedAt: Date.now(), error: points.code, message: points.message }
+      return { ok: false, quota: null, login: null, today: null, checkedAt: Date.now(), error: points.code, message: points.message }
     }
   }
 
   /**
-   * Claim today's login bonus. Returns `already: true` when the console says the
-   * day was already claimed, so a second call is harmless.
+   * One claim attempt. Throws PointsError on a refused/expired session so the
+   * caller can decide whether to renew; resolves with the panel payload on
+   * success. `already: true` when the console says the day was already claimed,
+   * so a second call is harmless.
+   */
+  async function claimOnce() {
+    const result = await call(PATHS.loginBonus, { method: 'POST', body: {} })
+    const granted = describeGrant(result)
+    lastError = null
+
+    let after = null
+    try {
+      after = await readQuota()
+    } catch {
+      // The claim is the point of the call; a failed re-read must not hide it.
+    }
+
+    return {
+      ok: true,
+      already: granted.already,
+      granted: granted.points,
+      raw: granted.raw,
+      quota: after,
+      checkedAt: Date.now(),
+      error: null,
+      message: granted.message,
+    }
+  }
+
+  function failure(points) {
+    lastError = points
+    return { ok: false, already: false, granted: null, quota: null, checkedAt: Date.now(), error: points.code, message: points.message }
+  }
+
+  /**
+   * Claim today's login bonus. A stale console session is renewed headlessly
+   * once (when `refreshSession` is wired) and the claim retried; without it, or
+   * if the renewal fails, the original login-expired sentence is returned.
    */
   async function checkIn() {
     try {
-      const result = await call(PATHS.loginBonus, { method: 'POST', body: {} })
-      const granted = describeGrant(result)
-      lastError = null
-
-      let after = null
-      try {
-        after = await readQuota()
-      } catch {
-        // The claim is the point of the call; a failed re-read must not hide it.
-      }
-
-      return {
-        ok: true,
-        already: granted.already,
-        granted: granted.points,
-        raw: granted.raw,
-        quota: after,
-        checkedAt: Date.now(),
-        error: null,
-        message: granted.message,
-      }
+      return await claimOnce()
     } catch (error) {
       const points = asPointsError(error)
-      lastError = points
-      return { ok: false, already: false, granted: null, quota: null, checkedAt: Date.now(), error: points.code, message: points.message }
+      if (points.code === 'login-expired' && refreshSession !== null) {
+        try {
+          const renewed = await refreshSession()
+          // Adopt the browser's live jar for the retry; it is newer than disk.
+          cookieCache = { cookie: renewed.cookie, csrftoken: renewed.csrftoken }
+          logger?.info?.('[dumate-gateway] renewed the console session headlessly; retrying the check-in')
+          return await claimOnce()
+        } catch (refreshError) {
+          const refresh = asPointsError(refreshError)
+          logger?.warn?.(`[dumate-gateway] session refresh failed: ${refresh.message}`)
+          // Keep the original, more actionable sentence; the panel already says
+          // the session expired.
+          return failure(points)
+        }
+      }
+      return failure(points)
     }
   }
 

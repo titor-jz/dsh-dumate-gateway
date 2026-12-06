@@ -14,6 +14,7 @@ import { invalidateCatalog, readCatalog, setBaseURLOverride } from './upstream/d
 import { isReachable } from './upstream/health.js'
 import { streamChatCompletion } from './upstream/openai-client.js'
 import { reasoningInfoFor, thinkingPayload } from './reasoning.js'
+import { knownBadIds } from './upstream/verify.js'
 
 export const PROVIDER = 'gateway'
 
@@ -45,6 +46,11 @@ export class GatewayAdapter {
     this.modelsExclude = Array.isArray(models.exclude)
       ? models.exclude.filter(value => typeof value === 'string' && value !== '')
       : []
+    // A model the last verification run proved unreachable (no distributor
+    // channel, retired id) is hidden from the picker. On by default because it
+    // is a no-op until somebody runs a verification; `hideBroken: false` keeps
+    // every catalogued row visible even after one.
+    this.hideBroken = models.hideBroken !== false
   }
 
   providerInfo(provider) {
@@ -81,7 +87,13 @@ export class GatewayAdapter {
     if (catalog === null || catalog.models.length === 0) {
       return [placeholderModel(provider)]
     }
-    return catalog.models.map(model => ({
+    // Hide ids the last verification run proved unreachable. Only the picker is
+    // filtered: `resolveModel` still resolves a hidden id, so a hand-typed model
+    // or a session already pinned to one keeps working.
+    const bad = this.hideBroken ? knownBadIds() : new Set()
+    const visible = bad.size === 0 ? catalog.models : catalog.models.filter(model => !bad.has(model.id))
+    const shown = visible.length > 0 ? visible : catalog.models
+    return shown.map(model => ({
       provider,
       id: model.id,
       name: model.name,
@@ -172,6 +184,11 @@ export class GatewayAdapter {
       await this.tryHeadless()
       return this.catalog()
     }
+
+    // Cloud mode has nothing local to probe: the endpoint is a public HTTPS
+    // host, headless is irrelevant, and a TCP connect to it says nothing the
+    // chat request will not say better. Skip straight to streaming.
+    if (catalog.cloud === true) return catalog
 
     if (this.config.requireReachable === false) return catalog
     if (await isReachable(catalog.baseURL)) return catalog

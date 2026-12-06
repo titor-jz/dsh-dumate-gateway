@@ -8,6 +8,7 @@
 // only answers the owner peer.
 import { readCatalog } from '../upstream/discovery.js'
 import { isReachable } from '../upstream/health.js'
+import { loadVerified } from '../upstream/verify.js'
 import { snapshot as usageSnapshot } from '../usage.js'
 
 // Path the browser fetches on its own origin. `connection.fetch` keys exact
@@ -24,6 +25,7 @@ export const STATUS_PATH = '/api/dumate-gateway/status'
  * @param {typeof readCatalog} [options.catalog]
  * @param {typeof isReachable} [options.reachable]
  * @param {{status: () => Promise<object>} | null} [options.headless]
+ * @param {{enabled: true, cookie: () => {fingerprint: string} | null} | null} [options.cloud]
  * @returns {() => Promise<object>} reads one status snapshot.
  */
 export function createStatusReader({
@@ -33,6 +35,7 @@ export function createStatusReader({
   catalog = readCatalog,
   reachable = isReachable,
   headless = null,
+  cloud = null,
 }) {
   return async function readStatus() {
     // Headless state is cheap (two TCP probes) and the panel needs it even when
@@ -52,6 +55,11 @@ export function createStatusReader({
     const online = await reachable(baseURL)
     const models = Array.isArray(snapshot.models) ? snapshot.models : []
     const configPath = typeof snapshot.configPath === 'string' ? snapshot.configPath : undefined
+    // The panel marks each row with its last verdict, so it reads the stored
+    // run here instead of making a second call to the verify route. `verified`
+    // is the whole stored state minus the per-model rows it already has via
+    // `models`; only the summary travels on this payload.
+    const verified = loadVerified()
     return {
       ok: true,
       gateway: { version, upstream: 'dumate', models_mode: modelsMode },
@@ -61,10 +69,17 @@ export function createStatusReader({
         online,
         models: models.length,
         ...(configPath === undefined ? {} : { config_path: configPath }),
+        ...(snapshot.cloud === true ? { cloud: true } : {}),
       },
       models: models.map(toWireModel),
       usage: usageSnapshot(),
       ...(headlessInfo === undefined ? {} : { headless: headlessInfo }),
+      ...(cloud === null ? {} : { cloud: { enabled: true, cookie: cloud.cookie() } }),
+      verified: {
+        at: verified.at,
+        inconclusive: verified.inconclusive,
+        verdicts: verified.models,
+      },
     }
   }
 }

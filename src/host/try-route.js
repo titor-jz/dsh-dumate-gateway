@@ -90,7 +90,9 @@ export function createTryHandler({
     try {
       for await (const event of stream({
         baseURL: snapshot.baseURL,
-        apiKey: typeof snapshot.apiKey === 'string' ? snapshot.apiKey : null,
+        // Cloud mode stores a token thunk here, not a string; the transport
+        // resolves either shape.
+        apiKey: snapshot.apiKey ?? null,
         model,
         messages: [{ role: 'user', content: prompt }],
         maxTokens,

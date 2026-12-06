@@ -1,0 +1,1431 @@
+{
+  "asOf": "2026-12-06",
+  "note": "Snapshot of provider.QianfanPersonalQuota.models from a desktop qianfan opencode.json. Fallback catalog for cloud mode when no desktop app is installed (e.g. on a phone). Regenerate with tools/snapshot-cloud-models.mjs.",
+  "models": {
+    "deepseek-v4-flash-0731": {
+      "id": "deepseek-v4-flash-0731",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "deepseek-v4-pro": {
+      "id": "deepseek-v4-pro",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "deepseek-v41-flash": {
+      "id": "deepseek-v41-flash",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/mm.L0": {
+      "id": "dm-auto-model/mm.L0",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/mm.L1": {
+      "id": "dm-auto-model/mm.L1",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/mm.L2": {
+      "id": "dm-auto-model/mm.L2",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/text.L0": {
+      "id": "dm-auto-model/text.L0",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/text.L1": {
+      "id": "dm-auto-model/text.L1",
+      "object": "model",
+      "limit": {
+        "input": 1048576,
+        "output": 1048576
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "low"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dm-auto-model/text.L2": {
+      "id": "dm-auto-model/text.L2",
+      "object": "model",
+      "limit": {
+        "input": 983000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "doubao-seed-2-0-pro": {
+      "id": "doubao-seed-2-0-pro",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "doubao-seed-2-1-lite": {
+      "id": "doubao-seed-2-1-lite",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "dumate-image0.1": {
+      "id": "dumate-image0.1",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "ernie-4.5-turbo-vl-32k": {
+      "id": "ernie-4.5-turbo-vl-32k",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "ernie-v55-flash-preview": {
+      "id": "ernie-v55-flash-preview",
+      "object": "model",
+      "limit": {
+        "input": 1024000,
+        "output": 1024000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "medium"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "glm-5": {
+      "id": "model-text",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "glm-53": {
+      "id": "glm-53",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "always",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "medium"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "glm-53-flash": {
+      "id": "glm-53-flash",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "always",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "medium"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "glm-54": {
+      "id": "glm-54",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "always",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "medium"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-5-6-sol": {
+      "id": "gpt-5-6-sol",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-5-6-terra": {
+      "id": "gpt-5-6-terra",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-6-1-sol": {
+      "id": "gpt-6-1-sol",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-6-2-astra": {
+      "id": "gpt-6-2-astra",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-6-astra": {
+      "id": "gpt-6-astra",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "gpt-6-sol": {
+      "id": "gpt-6-sol",
+      "object": "model",
+      "limit": {
+        "input": 1050000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "kimi-k3": {
+      "id": "kimi-k3",
+      "object": "model",
+      "limit": {
+        "input": 1048576,
+        "output": 1048576
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "kimi-k31": {
+      "id": "kimi-k31",
+      "object": "model",
+      "limit": {
+        "input": 1048576,
+        "output": 1048576
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable",
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default_effort": "low"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "llm-mock": {
+      "id": "llm-mock",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "minimax-m4": {
+      "id": "minimax-m4",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 256000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-aiassist": {
+      "id": "model-aiassist",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-artifact-validate": {
+      "id": "model-artifact-validate",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-coding-routing": {
+      "id": "model-coding-routing",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-coding-routing2": {
+      "id": "model-coding-routing2",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-followup": {
+      "id": "model-followup",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-gui-use": {
+      "id": "model-gui-use",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-meeting-notes": {
+      "id": "model-meeting-notes",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-mm": {
+      "id": "model-mm",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-mm-fallback": {
+      "id": "model-mm-fallback",
+      "object": "model",
+      "limit": {
+        "input": 983000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-ppt-validate": {
+      "id": "model-ppt-validate",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-reason-summary": {
+      "id": "model-reason-summary",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-routing": {
+      "id": "model-routing",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-routing2": {
+      "id": "model-routing2",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-text": {
+      "id": "model-text",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-tm-deepseek": {
+      "id": "model-tm-deepseek",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-tm-qwen-small": {
+      "id": "model-tm-qwen-small",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "model-wiki": {
+      "id": "model-wiki",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qianfan-ocr": {
+      "id": "qianfan-ocr",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen2.5-vl-32b-instruct": {
+      "id": "qwen2.5-vl-32b-instruct",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3-embedding-4b": {
+      "id": "qwen3-embedding-4b",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3-reranker-4b": {
+      "id": "qwen3-reranker-4b",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3.5-27b": {
+      "id": "qwen3.5-27b",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3.5-35b-a3b": {
+      "id": "qwen3.5-35b-a3b",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3.5-397b-a17b": {
+      "id": "qwen3.5-397b-a17b",
+      "object": "model",
+      "limit": {
+        "input": 200000,
+        "output": 32000
+      },
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen3.8-max": {
+      "id": "qwen3.8-max",
+      "object": "model",
+      "limit": {
+        "input": 983000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen38-flash": {
+      "id": "qwen38-flash",
+      "object": "model",
+      "limit": {
+        "input": 983000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "qwen4-max": {
+      "id": "qwen4-max",
+      "object": "model",
+      "limit": {
+        "input": 983000,
+        "output": 128000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ],
+        "tool_result": [
+          "text"
+        ]
+      },
+      "thinking": {
+        "mode": "switchable"
+      },
+      "temperature": null,
+      "top_p": null
+    },
+    "tmp1-model-text": {
+      "id": "tmp1-model-text",
+      "object": "model",
+      "limit": {
+        "input": 1000000,
+        "output": 384000
+      },
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "image"
+        ],
+        "tool_result": [
+          "text",
+          "image"
+        ]
+      },
+      "thinking": {
+        "mode": "never"
+      },
+      "temperature": null,
+      "top_p": null
+    }
+  }
+}

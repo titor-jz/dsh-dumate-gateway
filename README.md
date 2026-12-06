@@ -58,9 +58,12 @@ What works today:
   daily login bonus once, and the panel shows the balance with a **Check in** button (no-op when
   today is already claimed). It reads the session the desktop app stores in
   `%APPDATA%\qianfan-desktop-app` and calls the same console endpoint the app's own button calls;
-  this is the one place outside the model path where the plugin talks to Baidu's console, it spends
-  no model quota, and it cannot work while the stored session has expired — the panel then says so
-  and asks for one sign-in in the desktop app.
+  this is the one place outside the model path where the plugin talks to Baidu's console and it
+  spends no model quota. When the stored console session has expired, the check-in renews it by
+  itself: one headless pass of your installed Chrome/Edge (throwaway profile, deleted afterwards)
+  lets the console page run its own silent SSO refresh — the desktop app is not needed.
+  `points.autoRefreshSession: false` turns that off; then an expired session is reported and asks
+  for one sign-in in the app.
 
 ![The DuMate gateway panel in the DSH right sidebar](docs/assets/sidebar-panel.png)
 
@@ -180,9 +183,48 @@ What it does, and what it deliberately does not:
 Start or stop it from the panel card; nothing is launched on page load or on the first chat request unless `autoStart` is set to `true`. The two log files
 land in `~/.dsh/dumate-gateway/logs`; errors from a failed start are shown in the panel verbatim.
 
+## Cloud mode (no desktop app at all)
+
+Headless still needs a machine that signed in to DuMate, because it starts the app's own binaries.
+**Cloud mode needs none of that**: it talks to the same server-side gateway the desktop app uses,
+directly over HTTPS. This is the install path for a phone running DSH Go, or any box where the
+desktop app cannot run.
+
+```yaml
+upstream: cloud
+```
+
+Then paste the DuMate console cookie **once**, in the panel's *Cloud upstream* card:
+
+1. open `dumate.baidu.com` in any browser and sign in;
+2. press F12 → **Network**, pick any request to `dumate-svc.baidu.com`;
+3. copy the whole **Cookie** request header (right-click → Copy value) and paste it into the card.
+
+What happens with it, and what does not:
+
+- the cookie is stored owner-only (`0600`) at `<DSH_HOME>/dumate-gateway/cloud.json` and
+  exchanged for a short-lived gateway token (`GET /api/dumate/app/token/get` on the console),
+  cached until five minutes before its ~14 h expiry. Chats then go to
+  `https://dumate-svc.baidu.com/gateway/apis/v1/chat/completions` with that bearer token;
+- the cookie never leaves the machine except to Baidu, and never travels back to the panel — the
+  card only ever shows a 12-hex fingerprint and a count;
+- nothing runs on a timer: the token is minted lazily on the first chat that needs it, and a 401
+  invalidates the cache so the next one re-exchanges;
+- when the console session expires (weeks), the card reports *sign-in expired* and asks for a fresh
+  paste — **Replace cookie** — and *Forget cookie* deletes the stored header;
+- the model list comes from the desktop state file when one exists on the same machine, otherwise
+  from `models.cloud.json`, a snapshot committed with the package;
+- the loopback HTTP gateway (`http`) and the panel keep working unchanged: cloud mode is just a
+  different upstream, so `/v1/chat/completions` on `127.0.0.1:7321` still serves any client.
+
+Cloud mode ignores `headless` (nothing local to start) and does no TCP reachability probe (there
+is no loopback port). The daily check-in is deliberately **not** wired up here: claiming a bonus on a
+schedule is exactly the kind of automated behaviour that trips upstream risk control.
+
 ## Configuration
 
 ```yaml
+upstream: local          # local (default: desktop app / headless) | cloud (pasted console cookie)
 http:
   enabled: true          # the loopback gateway on 127.0.0.1:7321
   port: 7321
@@ -200,6 +242,8 @@ headless:
 points:
   enabled: true          # false → hide the balance card and never call the console
   autoCheckIn: true      # claim the daily bonus once after a successful headless start
+  autoRefreshSession: true  # renew an expired console session headlessly (Chrome/Edge, throwaway profile)
+  # chromePath: "C:\path\to\chrome.exe"   # only needed when the browser is not in a standard location
 ```
 
 DuMate mixes its public chat models with internal plumbing (routing helpers, validators, embeddings,
@@ -218,6 +262,9 @@ so nothing outside this package needs to know how a given local service spells i
 - DuMate rate-limits a user's rapid requests; a burst can surface `429 RATE_LIMIT` from the gateway.
 - The DuMate port changes on every launch; the plugin reads it from the live config file, so nothing
   needs configuring — but a stale config left by a crashed run is ignored as soon as a newer one exists.
+- In cloud mode the model list is a snapshot when no desktop state file exists on the machine, so a
+  model Baidu added since the snapshot stays hidden until it is regenerated
+  (~BT~tools/snapshot-cloud-models.mjs~BT~).
 
 ## License
 

@@ -62,7 +62,10 @@ async function fullSuite() {
   console.log(`catalog: ${catalog.models.length} models from ${catalog.baseURL}`)
 
   const models = await adapter.listModels(provider)
-  assert.equal(models.length, catalog.models.length)
+  // The picker hides ids the last verification run proved unreachable, so it
+  // can be shorter than the (already curated) catalog — never longer.
+  assert.ok(models.length > 0 && models.length <= catalog.models.length,
+    `picker shows ${models.length} of ${catalog.models.length} curated models`)
   const ids = models.map(model => model.id)
   assert.equal(new Set(ids).size, ids.length, 'model ids must be unique')
   for (const model of models) {

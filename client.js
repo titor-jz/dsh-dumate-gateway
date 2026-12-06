@@ -23,6 +23,8 @@ window.__ModuleLoader__.load({
     const TRY = '/api/dumate-gateway/try'
     const HEADLESS = '/api/dumate-gateway/headless'
     const POINTS = '/api/dumate-gateway/points'
+    const VERIFY = '/api/dumate-gateway/verify'
+const CLOUD = '/api/dumate-gateway/cloud'
     const REFRESH_MS = 15000
     const NS = 'dumateGateway'
     const FAVORITES_KEY = 'dsh.dumate-gateway.favorites.v1'
@@ -50,11 +52,23 @@ window.__ModuleLoader__.load({
       'Start only the two DuMate binaries this gateway needs — about 59 MB instead of the full app. The window stays closed.': '只启动这个网关需要的两个 DuMate 进程，约 59 MB，不用开整包。窗口保持关闭。',
       'The DuMate desktop app is also running ({url}). Two backends share one data directory — close one of them to avoid trouble.': 'DuMate 桌面端也在运行（{url}）。两个后端共用同一个数据目录，建议关掉其中一个以免出问题。',
       'Sign in to the DuMate app once first: headless mode reads the account it stored.': '先在 DuMate 桌面端登录一次：无窗模式读的是它存下的账号。',
+      'Cloud upstream': '云端上游',
+      'Paste the DuMate console Cookie header once: open dumate.baidu.com in a browser, press F12, Network tab, copy the whole Cookie request header of any dumate-svc request.': '粘贴一次 DuMate 控制台 Cookie：浏览器打开 dumate.baidu.com，按 F12 进 Network，任选一个 dumate-svc 请求，复制整行 Cookie 请求头。',
+      'Cookie stored ({fingerprint}, {names} values). Chats go straight to the DuMate cloud; nothing local needs to run.': 'Cookie 已保存（{fingerprint}，共 {names} 项）。对话直连 DuMate 云端，本机不需要跑任何服务。',
+      'Saving…': '保存中…',
+      'Save cookie': '保存 Cookie',
+      'Replace cookie': '重新粘贴',
+      'Paste a new cookie header, e.g. after the old session expired': '重新粘贴 Cookie（比如旧会话过期后）',
+      'Forget cookie': '清除 Cookie',
+      'Delete the stored cookie from this machine': '删除本机保存的 Cookie',
       'Points': '积分',
       '{count} check-ins': '已签到 {count} 次',
       'Points are unavailable right now.': '暂时拿不到积分数据。',
       'points': '积分',
+      'points today': '今日积分',
       '{total} total · {used} used': '共 {total} · 已用 {used}',
+      '{available} available · {total} total': '可用 {available} · 共 {total}',
+      '{count} billed requests since midnight': '今日已计费 {count} 次请求',
       'Checked in today': '今天已签到',
       'Claim the daily check-in bonus': '领取今日签到奖励',
       'Checking in…': '签到中…',
@@ -134,7 +148,22 @@ window.__ModuleLoader__.load({
       'Add to favorites': '加入收藏',
       'Unstar {id}': '取消收藏 {id}',
       'Star {id}': '收藏 {id}',
+      'Model availability': '模型可用性',
+      'Verify models': '探测可用性',
+      'Verifying {done}/{total}…': '探测中 {done}/{total}…',
+      'Reset': '清除结果',
+      'Send one tiny request to every model, then hide the ones that fail': '给每个模型发一次极小请求，失败的自动隐藏',
+      'Start DuMate first': '请先启动 DuMate',
+      'Forget the stored verdicts and show every model again': '清除已存结果，重新显示全部模型',
+      'Every probe failed, so this run proved nothing and hid nothing. Check that DuMate is running.': '这次探测全部失败，说明结果不可信，没有隐藏任何模型。请确认 DuMate 正在运行。',
+      'Verified {time} — {bad} unreachable, hidden from the picker.': '探测于 {time} —— {bad} 个不可用，已从选择器隐藏。',
+      'reachable': '可用',
+      'unreachable — {message}': '不可用 —— {message}',
+      '{id} reachable': '{id} 可用',
+      '{id} unreachable': '{id} 不可用',
       '{id}\ncontext {window} · {modality}\nclick to copy the id': '{id}\n上下文 {window} · {modality}\n点击复制 id',
+      '{id}\ncontext {window} · {modality} · verified {time} in {ms}\nclick to copy the id': '{id}\n上下文 {window} · {modality} · {time} 探测通过（{ms}）\n点击复制 id',
+      '{id}\n{message}\nhidden from the picker until the next run passes': '{id}\n{message}\n下次探测通过前已从选择器隐藏',
       '{date} · {prompt} in ({cached} cached) + {output} out · {requests} requests': '{date} · 输入 {prompt}（缓存 {cached}）+ 输出 {output} · {requests} 次请求',
       'Tokens per day over the last seven days; today {tokens}': '近 7 天每日 token 数；今天 {tokens}',
       'Sun': '周日', 'Mon': '周一', 'Tue': '周二', 'Wed': '周三', 'Thu': '周四', 'Fri': '周五', 'Sat': '周六',
@@ -169,6 +198,17 @@ window.__ModuleLoader__.load({
         boxSizing: 'border-box',
       },
       strip: { display: 'flex', alignItems: 'center', gap: '8px', minHeight: '22px' },
+      cookieBox: {
+        width: '100%',
+        boxSizing: 'border-box',
+        font: '11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace',
+        color: 'inherit',
+        background: 'rgba(127,127,127,0.08)',
+        border: '1px solid rgba(127,127,127,0.28)',
+        borderRadius: '8px',
+        padding: '6px 8px',
+        resize: 'vertical',
+      },
       dot: { width: '7px', height: '7px', borderRadius: '50%', flex: '0 0 auto' },
       statusText: { fontSize: '12px', fontWeight: 600, letterSpacing: '0.01em', margin: 0 },
       spacer: { flex: '1 1 auto' },
@@ -353,6 +393,20 @@ window.__ModuleLoader__.load({
         borderRadius: '999px',
         border: '1px solid rgba(127,127,127,0.25)',
         opacity: 0.8,
+        whiteSpace: 'nowrap',
+      },
+      verifiedOk: {
+        fontSize: '10.5px',
+        lineHeight: 1,
+        color: '#2f9e44',
+        opacity: 0.95,
+        whiteSpace: 'nowrap',
+      },
+      verifiedBad: {
+        fontSize: '10.5px',
+        lineHeight: 1,
+        color: '#d64545',
+        opacity: 0.95,
         whiteSpace: 'nowrap',
       },
     }
@@ -702,6 +756,64 @@ window.__ModuleLoader__.load({
      * Pure, so the registration test can render each of its three shapes without
      * a live gateway: not running, starting, and unable to sign in.
      */
+    // Cloud mode: no desktop app anywhere -- one pasted console cookie mints the
+    // gateway token. This card is the only credential UI: paste, see the stored
+    // fingerprint (never the cookie itself), refresh the paste, or forget it.
+    function CloudCard({ cloud, paste, busy, error, onPaste, onSave, onForget }) {
+      if (cloud === null || cloud === undefined) return null
+      const stored = cloud.cookie ?? null
+      const token = cloud.token ?? null
+      const editing = stored === null || paste.open === true
+      return h(Card, null,
+        h('div', { style: styles.cardHead },
+          h('p', { style: styles.label }, t('Cloud upstream')),
+          h('span', { style: styles.spacer }),
+          h(Dot, { online: stored !== null ? (token !== null || undefined) : false })),
+        stored === null
+          ? h('p', { style: styles.meta },
+            t('Paste the DuMate console Cookie header once: open dumate.baidu.com in a browser, press F12, Network tab, copy the whole Cookie request header of any dumate-svc request.'))
+          : h('p', { style: styles.meta },
+            t('Cookie stored ({fingerprint}, {names} values). Chats go straight to the DuMate cloud; nothing local needs to run.', {
+              fingerprint: stored.fingerprint,
+              names: stored.names ?? '—',
+            })),
+        editing
+          ? h('textarea', {
+            style: styles.cookieBox,
+            rows: 3,
+            value: paste.text,
+            placeholder: 'bce-sessionid=…; BDUSS=…; STOKEN=…',
+            spellCheck: false,
+            onChange: event => onPaste(event.target.value),
+          })
+          : null,
+        error === null || error === undefined ? null : h('p', { style: styles.warn }, error),
+        h('div', { style: styles.actions },
+          editing
+            ? h('button', {
+              type: 'button',
+              style: { ...styles.ghost, borderColor: ACCENT, color: ACCENT, opacity: busy ? 0.55 : 1 },
+              disabled: busy,
+              onClick: onSave,
+            }, busy ? t('Saving…') : t('Save cookie'))
+            : h('button', {
+              type: 'button',
+              style: styles.ghost,
+              disabled: busy,
+              title: t('Paste a new cookie header, e.g. after the old session expired'),
+              onClick: () => onPaste(null),
+            }, t('Replace cookie')),
+          stored !== null && !editing
+            ? h('button', {
+              type: 'button',
+              style: { ...styles.ghost, borderColor: '#c9483f', color: '#c9483f' },
+              disabled: busy,
+              title: t('Delete the stored cookie from this machine'),
+              onClick: onForget,
+            }, t('Forget cookie'))
+            : null))
+    }
+
     function HeadlessCard({ headless, busy, error, onStart, onStop }) {
       if (headless === null || headless === undefined) return null
       return h(Card, null,
@@ -752,11 +864,17 @@ window.__ModuleLoader__.load({
     function PointsCard({ points, busy, claim, onCheckIn }) {
       const quota = points?.quota ?? null
       const login = points?.login ?? null
+      const today = points?.today ?? null
       const issued = login?.hasIssued === true
       const claimMessage = claim?.phase === 'running' || claim?.phase === 'done' || claim?.phase === 'error'
         ? claim.message
         : null
       const message = claimMessage ?? points?.message ?? null
+
+      // The headline is what today cost; the balance moves to the meta line.
+      // `today` is best-effort — when the ledger read failed, fall back to the
+      // previous "available" headline rather than showing a wrong zero.
+      const headline = today !== null ? today.used : quota?.available ?? null
 
       return h(Card, null,
         h('div', { style: styles.cardHead },
@@ -766,12 +884,17 @@ window.__ModuleLoader__.load({
         quota === null
           ? h('p', { style: styles.empty }, t('Points are unavailable right now.'))
           : h('p', { style: styles.big },
-            formatPoints(quota.available),
-            h('span', { style: styles.bigUnit }, t('points'))),
+            formatPoints(headline),
+            h('span', { style: styles.bigUnit }, today !== null ? t('points today') : t('points'))),
         quota === null
           ? null
           : h('p', { style: styles.meta },
-            t('{total} total · {used} used', { total: formatPoints(quota.total), used: formatPoints(quota.used) })),
+            today !== null
+              ? t('{available} available · {total} total', { available: formatPoints(quota.available), total: formatPoints(quota.total) })
+              : t('{total} total · {used} used', { total: formatPoints(quota.total), used: formatPoints(quota.used) })),
+        today !== null && today.requests > 0
+          ? h('p', { style: styles.meta }, t('{count} billed requests since midnight', { count: today.requests }))
+          : null,
         h('div', { style: styles.actions },
           issued
             ? h('span', { style: styles.chip }, t('Checked in today'))
@@ -787,10 +910,78 @@ window.__ModuleLoader__.load({
           h('span', { style: styles.spacer }),
           login === null
             ? null
-            : h('span', { style: styles.dim }, t('{count} days logged', { count: login.signInDays.length }))),
+            : h('span', { style: styles.dim }, t('{count} days logged', { count: Array.isArray(login.signInDays) ? login.signInDays.length : 0 }))),
         message === null || message === ''
           ? null
           : h('p', { style: claim?.phase === 'error' ? styles.warn : styles.meta }, message))
+    }
+
+    // A standalone card, always visible (it used to live inside the collapsed
+    // models drawer, where nobody could find it). One press starts a background
+    // sweep over the listed catalog; the route answers 202 at once and GET
+    // reports progress, so the panel polls instead of holding a request open.
+    // Nothing here is on a timer: every probe spends real quota, so it only runs
+    // when a person presses the button.
+    function VerifyControls({ verify, busy, error, online, onVerify, onClear }) {
+      const byId = verify?.models ?? null
+      const done = verify?.done ?? 0
+      const total = verify?.total ?? 0
+      const at = verify?.at ?? null
+      const inconclusive = verify?.inconclusive === true
+      // `at` is only stamped when a sweep finished; an empty `models` object
+      // with no timestamp means "never probed", not "probed, all fine".
+      const ran = at !== null && byId !== null
+      const bad = byId === null ? 0 : Object.values(byId).filter(row => row?.ok === false).length
+
+      return h(Card, null,
+        h('div', { style: styles.cardHead },
+          h('p', { style: styles.label }, t('Model availability')),
+          h('span', { style: styles.spacer }),
+          h('button', {
+            type: 'button',
+            style: busy || online !== true
+              ? { ...styles.ghost, opacity: 0.55 }
+              : { ...styles.ghost, borderColor: ACCENT, color: ACCENT, opacity: 1 },
+            disabled: busy || online !== true,
+            title: online === true
+              ? t('Send one tiny request to every model, then hide the ones that fail')
+              : t('Start DuMate first'),
+            onClick: onVerify,
+          }, busy
+            ? t('Verifying {done}/{total}…', { done, total })
+            : t('Verify models')),
+          ran === false || busy
+            ? null
+            : h('button', {
+              type: 'button',
+              style: styles.ghost,
+              title: t('Forget the stored verdicts and show every model again'),
+              onClick: onClear,
+            }, t('Reset'))),
+        error === null || error === undefined || error === ''
+          ? null
+          : h('p', { style: styles.empty }, error),
+        inconclusive === true
+          ? h('p', { style: styles.empty }, t('Every probe failed, so this run proved nothing and hid nothing. Check that DuMate is running.'))
+          : ran === true && !busy
+            ? h('p', { style: styles.meta }, t('Verified {time} — {bad} unreachable, hidden from the picker.', {
+              time: new Date(at).toLocaleString(),
+              bad,
+            }))
+            : busy || error
+              ? null
+              : h('p', { style: styles.dim }, t('Send one tiny request to every model, then hide the ones that fail')))
+    }
+
+    /** One row's last verdict: a small mark, or nothing before the first run. */
+    function VerdictBadge({ verdict, id }) {
+      if (verdict === null || verdict === undefined) return null
+      const ok = verdict.ok === true
+      return h('span', {
+        style: ok ? styles.verifiedOk : styles.verifiedBad,
+        title: ok ? t('reachable') : t('unreachable — {message}', { message: verdict.message || verdict.code || '' }),
+        'aria-label': ok ? t('{id} reachable', { id }) : t('{id} unreachable', { id }),
+      }, ok ? '✓' : '✗')
     }
 
     // ------------------------------------------------------------------ panel
@@ -822,9 +1013,16 @@ window.__ModuleLoader__.load({
         points: null,
         pointsBusy: false,
         pointsClaim: null,
+        verify: null,
+        verifyBusy: false,
+        verifyError: null,
         latency: [],
         showModels: false,
         showDetails: false,
+        cloud: null,
+        cloudBusy: false,
+        cloudError: null,
+        cloudPaste: { open: false, text: '' },
       })
       const alive = React.useRef(true)
 
@@ -868,12 +1066,18 @@ window.__ModuleLoader__.load({
           }
         }
         if (alive.current) {
+          // The status payload carries the stored verdicts, so the drawer can
+          // mark rows before the verify route is ever called.
+          const verified = health?.verified ?? null
           setState(prev => ({
             ...prev,
             phase: 'ready',
             health,
             models,
             headless: health?.headless ?? null,
+            verify: verified === null
+              ? prev.verify
+              : { ...(prev.verify ?? {}), at: verified.at ?? null, inconclusive: verified.inconclusive === true, models: verified.verdicts ?? {} },
             error: null,
             readAt: new Date(),
           }))
@@ -890,6 +1094,40 @@ window.__ModuleLoader__.load({
         }
         if (pointsPayload !== null && alive.current) {
           setState(prev => ({ ...prev, points: pointsPayload }))
+        }
+
+        // Cloud card: only exists in cloud mode; the status payload says so.
+        if (health?.cloud?.enabled === true) {
+          try {
+            const cloudResponse = await fetch(CLOUD, { headers: { accept: 'application/json' } })
+            if (cloudResponse.ok && alive.current) {
+              const payload = await cloudResponse.json()
+              setState(prev => ({
+                ...prev,
+                cloud: payload,
+                // A stored cookie closes the paste box again on every poll;
+                // while none is stored the box stays open.
+                cloudPaste: payload?.cookie === null || payload?.cookie === undefined
+                  ? { open: true, text: prev.cloudPaste.text }
+                  : { open: prev.cloudPaste.open, text: prev.cloudPaste.text },
+              }))
+            }
+          } catch {
+            // Keep whatever the last read produced.
+          }
+        }
+
+        // Verification state is best-effort too: an older host without the
+        // route leaves the drawer showing plain model rows.
+        let verifyPayload = null
+        try {
+          const verifyResponse = await fetch(VERIFY, { headers: { accept: 'application/json' } })
+          if (verifyResponse.ok) verifyPayload = await verifyResponse.json()
+        } catch {
+          // Keep whatever the last read produced.
+        }
+        if (verifyPayload !== null && alive.current) {
+          setState(prev => ({ ...prev, verify: verifyPayload, verifyBusy: verifyPayload.running === true }))
         }
       }, [])
 
@@ -1065,6 +1303,62 @@ window.__ModuleLoader__.load({
         load()
       }, [state.pointsBusy, load])
 
+      const cloudPaste = React.useCallback(text => {
+        setState(prev => ({
+          ...prev,
+          cloudPaste: text === null ? { open: true, text: '' } : { open: true, text },
+          cloudError: null,
+        }))
+      }, [])
+
+      const cloudSave = React.useCallback(async () => {
+        setState(prev => ({ ...prev, cloudBusy: true, cloudError: null }))
+        try {
+          const response = await fetch(CLOUD, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ cookie: state.cloudPaste.text }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`)
+          }
+          if (alive.current) {
+            setState(prev => ({
+              ...prev,
+              cloudBusy: false,
+              cloudPaste: { open: false, text: '' },
+              cloud: { ...(prev.cloud ?? {}), cookie: payload.cookie },
+            }))
+          }
+          load()
+        } catch (error) {
+          if (alive.current) {
+            setState(prev => ({ ...prev, cloudBusy: false, cloudError: error instanceof Error ? error.message : String(error) }))
+          }
+        }
+      }, [state.cloudPaste.text, load])
+
+      const cloudForget = React.useCallback(async () => {
+        setState(prev => ({ ...prev, cloudBusy: true, cloudError: null }))
+        try {
+          const response = await fetch(CLOUD, { method: 'DELETE' })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          if (alive.current) {
+            setState(prev => ({
+              ...prev,
+              cloudBusy: false,
+              cloud: { ...(prev.cloud ?? {}), cookie: null, token: null },
+              cloudPaste: { open: true, text: '' },
+            }))
+          }
+        } catch (error) {
+          if (alive.current) {
+            setState(prev => ({ ...prev, cloudBusy: false, cloudError: error instanceof Error ? error.message : String(error) }))
+          }
+        }
+      }, [])
+
       const callHeadless = React.useCallback(async action => {
         if (state.headlessBusy) return
         setState(prev => ({ ...prev, headlessBusy: true, headlessError: null }))
@@ -1093,6 +1387,50 @@ window.__ModuleLoader__.load({
         load()
       }, [state.headlessBusy, load])
 
+      // One press verifies the whole catalog: the route starts the sweep in the
+      // background and answers 202, so this polls the same route for progress
+      // instead of holding a request open for tens of seconds.
+      const verifyModels = React.useCallback(async () => {
+        if (state.verifyBusy) return
+        setState(prev => ({ ...prev, verifyBusy: true, verifyError: null }))
+        try {
+          const response = await fetch(VERIFY, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ action: 'start' }),
+          })
+          const payload = await response.json().catch(() => null)
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.message ?? `verify route returned ${response.status}`)
+          }
+        } catch (error) {
+          if (alive.current) {
+            setState(prev => ({
+              ...prev,
+              verifyBusy: false,
+              verifyError: error instanceof Error ? error.message : String(error),
+            }))
+            return
+          }
+        }
+        load()
+      }, [state.verifyBusy, load])
+
+      const clearVerify = React.useCallback(async () => {
+        if (state.verifyBusy) return
+        setState(prev => ({ ...prev, verifyError: null }))
+        try {
+          await fetch(VERIFY, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ action: 'clear' }),
+          })
+        } catch {
+          // A failed clear only means the old verdicts are still on screen.
+        }
+        load()
+      }, [state.verifyBusy, load])
+
       const query = state.query.trim().toLowerCase()
       const matches = query.length === 0
         ? state.models
@@ -1106,6 +1444,12 @@ window.__ModuleLoader__.load({
         })
       const starred = matches.filter(model => state.favorites.includes(model.id))
       const ordered = [...starred, ...matches.filter(model => !state.favorites.includes(model.id))]
+      // Verification verdicts, keyed by model id. `verify.models` only exists
+      // once a run has stored something, so an untouched install shows no
+      // badges at all instead of a column of question marks. VerifyControls
+      // computes its own summary from `state.verify`; this is only the per-row
+      // lookup the model list needs.
+      const verifyById = state.verify?.models ?? null
 
       const health = state.health
       const online = health?.upstream?.online ?? null
@@ -1154,6 +1498,26 @@ window.__ModuleLoader__.load({
               t('. Make sure DSH runs and the plugin is enabled.')),
             h('p', { style: { ...styles.empty, ...styles.mono } }, state.error ?? ''),
             h('div', { style: styles.actions }, refresh))
+          : null,
+
+        // --------------------------------------------------------- cloud cookie
+        // Cloud mode only: the pasted-cookie card. Shown whenever the host says
+        // cloud is enabled -- including when online is unknown, because the very
+        // first thing a phone install needs is the paste box.
+        state.cloud !== null
+          ? h(CloudCard, {
+            cloud: {
+              cookie: state.cloud?.cookie ?? null,
+              token: state.cloud?.token ?? null,
+              names: state.cloud?.cookie?.names,
+            },
+            paste: state.cloudPaste,
+            busy: state.cloudBusy,
+            error: state.cloudError,
+            onPaste: cloudPaste,
+            onSave: cloudSave,
+            onForget: cloudForget,
+          })
           : null,
 
         // ------------------------------------------------------ headless prompt
@@ -1309,6 +1673,18 @@ window.__ModuleLoader__.load({
                   })),
           h('p', { style: styles.dim }, t('Probe sends a 16-token ping; Send spends a real completion. Nothing leaves this panel until you click.'))),
 
+        // -------------------------------------------- model availability (verify)
+        // Always visible: this used to live inside the collapsed models drawer,
+        // where a person could not find the button.
+        h(VerifyControls, {
+          verify: state.verify,
+          busy: state.verifyBusy,
+          error: state.verifyError,
+          online,
+          onVerify: verifyModels,
+          onClear: clearVerify,
+        }),
+
         // ------------------------------------------------------- quick actions
         h('div', { style: styles.actions },
           h('button', {
@@ -1362,6 +1738,7 @@ window.__ModuleLoader__.load({
                   ? t('text + image')
                   : t('text')
                 const isStarred = state.favorites.includes(model.id)
+                const verdict = verifyById === null ? null : verifyById[model.id] ?? null
                 return h('li', { key: model.id, style: { display: 'flex', alignItems: 'center', gap: '3px' } },
                   h('button', {
                     type: 'button',
@@ -1373,15 +1750,29 @@ window.__ModuleLoader__.load({
                   h('button', {
                     type: 'button',
                     style: styles.modelRow,
-                    title: t('{id}\ncontext {window} · {modality}\nclick to copy the id', {
-                      id: model.id,
-                      window: formatWindow(model.context_window),
-                      modality,
-                    }),
+                    title: verdict === null
+                      ? t('{id}\ncontext {window} · {modality}\nclick to copy the id', {
+                        id: model.id,
+                        window: formatWindow(model.context_window),
+                        modality,
+                      })
+                      : verdict.ok === true
+                        ? t('{id}\ncontext {window} · {modality} · verified {time} in {ms}\nclick to copy the id', {
+                          id: model.id,
+                          window: formatWindow(model.context_window),
+                          modality,
+                          time: typeof verdict.at === 'string' ? new Date(verdict.at).toLocaleString() : '—',
+                          ms: formatMs(verdict.ms),
+                        })
+                        : t('{id}\n{message}\nhidden from the picker until the next run passes', {
+                          id: model.id,
+                          message: verdict.message || verdict.code || 'unreachable',
+                        }),
                     onClick: () => copy(model.id, model.id),
                   },
                   h('span', { style: styles.modelName }, model.id),
-                  h('span', { style: styles.dim }, `${formatWindow(model.context_window)} · ${modality}`)))
+                  h('span', { style: styles.dim }, `${formatWindow(model.context_window)} · ${modality}`)),
+                  h(VerdictBadge, { verdict, id: model.id }))
               })))
             : null),
 
@@ -1467,6 +1858,8 @@ window.__ModuleLoader__.load({
         // exposing it keeps that test honest without a live gateway.
         Panel.HeadlessCard = HeadlessCard
         Panel.PointsCard = PointsCard
+        Panel.VerifyControls = VerifyControls
+        Panel.VerdictBadge = VerdictBadge
 
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab',

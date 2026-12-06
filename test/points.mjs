@@ -66,7 +66,9 @@ const points = createPoints({ appDataDir: dir, request })
 
 console_.handler = p => p.startsWith('/api/dumate/points/quota_overview')
   ? { status: 200, json: { code: 0, result: { totalPoints: '32920.00', usedPoints: '497.22', isSubscribed: true } } }
-  : { status: 200, json: { code: 0, result: { totalTimes: 3, totalPoints: 1500, hasIssued: false, signInDays: ['2026-12-01', '2026-12-02'] } } }
+  : p.startsWith('/api/dumate/points/records/usage')
+    ? { status: 200, json: { code: 0, result: { totalCount: 149, consumedPoints: '1792.95', list: [] } } }
+    : { status: 200, json: { code: 0, result: { totalTimes: 3, totalPoints: 1500, hasIssued: false, signInDays: ['2026-12-01', '2026-12-02'] } } }
 
 const status = await points.status()
 assert.equal(status.ok, true)
@@ -74,6 +76,25 @@ assert.deepEqual(status.quota, { total: 32920, used: 497.22, available: 32422.78
 assert.equal(status.login.hasIssued, false)
 assert.equal(status.login.signInDays.length, 2)
 assert.equal(status.login.totalTimes, 3)
+// Today's spend: one range query, limit=1 — the total comes back regardless.
+assert.equal(status.today.used, 1792.95)
+assert.equal(status.today.requests, 149)
+assert.equal(status.today.since % 1000, 0)
+const usageCall = console_.calls.find(call => call.path.startsWith('/api/dumate/points/records/usage'))
+assert.match(usageCall.path, /limit=1$/, 'the range total needs no rows, so no paging')
+const startAt = Number(new URL('https://x' + usageCall.path).searchParams.get('startAt'))
+assert.ok(Math.abs(startAt * 1000 - status.today.since) < 1000, 'the query starts at local midnight')
+
+// The ledger failing must not take the balance down with it.
+console_.handler = p => p.startsWith('/api/dumate/points/records/usage')
+  ? { status: 500, json: null, text: 'boom' }
+  : p.startsWith('/api/dumate/points/quota_overview')
+    ? { status: 200, json: { code: 0, result: { totalPoints: '32920.00', usedPoints: '497.22', isSubscribed: true } } }
+    : { status: 200, json: { code: 0, result: { totalTimes: 3, totalPoints: 1500, hasIssued: true, signInDays: [] } } }
+const partial = await points.status()
+assert.equal(partial.ok, true)
+assert.equal(partial.today, null)
+assert.equal(partial.quota.available, 32422.78, 'balance still shows when today is unreadable')
 
 // A claim with a numeric result: one POST, then the balance is re-read.
 console_.calls = []

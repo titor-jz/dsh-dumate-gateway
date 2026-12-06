@@ -24,7 +24,7 @@
 - **一键 Probe**：16 token 的 ping，直接回答「现在通不通」，报告命中的模型和首字/总耗时，失败时给出确切原因，不浪费一次正式生成；
 - 面板跟随宿主语言：所有文案都走客户端 locale 服务，随设置里的语言切换（英文兜底、内置中文），切换后即时生效、不用刷新；
 - **headless 模式**：只启动网关需要的两个 DuMate 二进制，约 59 MB 而不是一个多 G；默认不会自己启动，必须由你按 **Start headless** 才开始。停止时先确认该 pid 仍运行 DuMate 的镜像才结束进程；如果桌面端和这两个后台进程同时在线，面板会给出警告（两者共用一个数据目录）。
-- **不用开窗口也能每日签到**：headless 启动成功后网关会自动领一次 DuMate 的每日登录奖励；面板同时显示积分余额和 **Check in** 按钮（今天已签则不再请求）。它读取桌面端存在 `%APPDATA%\qianfan-desktop-app` 里的会话，调用的是 App 自己签到按钮用的同一个控制台接口 —— 这是插件在模型链路之外唯一会连百度控制台的地方，不消耗模型额度；如果存下来的会话已过期就签到不了，面板会直说并请你回桌面端登录一次。
+- **不用开窗口也能每日签到**：headless 启动成功后网关会自动领一次 DuMate 的每日登录奖励；面板同时显示积分余额和 **Check in** 按钮（今天已签则不再请求）。它读取桌面端存在 `%APPDATA%\qianfan-desktop-app` 里的会话，调用的是 App 自己签到按钮用的同一个控制台接口 —— 这是插件在模型链路之外唯一会连百度控制台的地方，不消耗模型额度。存下来的控制台会话过期时，签到会**自己续期**：用本机已装的 Chrome/Edge 跑一次 headless（临时 profile，用完即删），让控制台页面完成它自己的静默 SSO 刷新 —— 不需要打开桌面端。`points.autoRefreshSession: false` 可以关掉自动续期，关掉后会话过期就只报错并请你回桌面端登录一次。
 
 ![DuMate gateway 面板](docs/assets/sidebar-panel.png)
 
@@ -114,9 +114,40 @@ headless:
 面板上的卡片可以直接 Start / Stop；插件加载时、第一次聊天时都不会自己拉起进程，除非把 `autoStart` 显式设成 `true`。两个日志在
 `~/.dsh/dumate-gateway/logs`，启动失败的原因会原样显示在面板里。
 
+## 云端模式（完全不需要桌面端）
+
+headless 仍然需要一台登录过 DuMate 的机器，因为它启动的是 app 自己的二进制。**云端模式什么都不需要**：
+它直连桌面端在用的同一个服务端网关，走 HTTPS。这是手机 DSH Go（或任何装不了桌面端的机器）的安装路径。
+
+```yaml
+upstream: cloud
+```
+
+然后在面板的 **Cloud upstream**（云端上游）卡里粘贴一次 DuMate 控制台 Cookie：
+
+1. 任意浏览器打开 `dumate.baidu.com` 并登录；
+2. 按 F12 → **Network**，任选一个发往 `dumate-svc.baidu.com` 的请求；
+3. 复制整行 **Cookie** 请求头（右键 → Copy value），粘进卡片保存。
+
+它做什么、不做什么：
+
+- Cookie 以仅本人可读写（`0600`）存在 `<DSH_HOME>/dumate-gateway/cloud.json`，用来换一个短期
+  gateway token（控制台 `GET /api/dumate/app/token/get`），缓存到其约 14 小时有效期的最后 5 分钟前；
+  之后对话直连 `https://dumate-svc.baidu.com/gateway/apis/v1/chat/completions`，带 Bearer token；
+- Cookie 除了发给百度不出本机，也永远不会回传给面板——卡片只显示 12 位指纹和条数；
+- 没有任何定时器：token 在第一个需要它的聊天请求时惰性获取，401 会作废缓存、下一次重新换；
+- 控制台会话过期（约几周）时卡片会报「登录过期」，**重新粘贴** 一次即可；**清除 Cookie** 会删除本机存储；
+- 模型清单优先读本机桌面端实时配置（如果有），否则读包内 `models.cloud.json` 快照；
+- 回环 HTTP 网关（`http`）与面板照常工作：云端模式只是换了上游，`127.0.0.1:7321/v1/chat/completions`
+  仍然服务任何客户端。
+
+云端模式忽略 `headless`（本地没有可启动的东西），也不做 TCP 可达探测（没有回环端口）。每日签到刻意
+**不** 接入云端模式：按计划自动领奖励正是容易触发上游风控的行为。
+
 ## 配置
 
 ```yaml
+upstream: local          # local（默认：桌面端 / headless）| cloud（手贴控制台 Cookie）
 http:
   enabled: true          # 回环网关 127.0.0.1:7321
   port: 7321
@@ -134,6 +165,8 @@ headless:
 points:
   enabled: true          # false → 隐藏积分卡，也不再请求控制台
   autoCheckIn: true      # headless 启动成功后自动领一次每日奖励
+  autoRefreshSession: true  # 会话过期时用本机 Chrome/Edge headless 自动续期（临时 profile，用完即删）
+  # chromePath: "C:\path\to\chrome.exe"   # 浏览器不在标准位置时才需要配
 ```
 
 DuMate 把公开对话模型和内部管线混在一张表里（路由助手、校验器、embedding、OCR、六档自动路由）。`curated` 会把它们藏起来；**隐藏不等于禁用** —— 你手写的 id 照样转发。
@@ -147,6 +180,7 @@ DuMate 把公开对话模型和内部管线混在一张表里（路由助手、�
 - 不支持 Responses API，也不支持 Gemini `/v1beta`；
 - DuMate 对短时间内的连续请求有限流，密集调用会如实返回 `429 RATE_LIMIT`；
 - DuMate 的端口每次启动都会变；插件从实时配置文件里读，不需要你配置——但如果上一次崩溃留下的旧配置没被更新的配置盖掉，就会被忽略。
+- 云端模式下，机器上没有桌面端配置时模型清单是快照；百度新加的模型在重新生成快照（~BT~tools/snapshot-cloud-models.mjs~BT~）之前不会出现。
 
 ## 许可
 

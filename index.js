@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { GatewayAdapter, PROVIDER } from './src/adapter.js'
 import { startGateway } from './src/gateway/server.js'
-import { readCatalog, setBaseURLOverride } from './src/upstream/discovery.js'
+import { invalidateCatalog, readCatalog, setBaseURLOverride, setCloudMode } from './src/upstream/discovery.js'
+import { createCloudToken, loadCookie, saveCookie, clearCookie, cookieFingerprint, storedCookieNames } from './src/upstream/cloud.js'
+import { createCloudHandler, CLOUD_PATH } from './src/host/cloud-route.js'
 import { createHeadless } from './src/upstream/headless.js'
 import { isReachable } from './src/upstream/health.js'
 import { streamChatCompletion } from './src/upstream/openai-client.js'
@@ -10,7 +12,9 @@ import { createHeadlessHandler, HEADLESS_PATH } from './src/host/headless-route.
 import { createPointsHandler, POINTS_PATH } from './src/host/points-route.js'
 import { createStatusReader, statusResponse, STATUS_PATH } from './src/host/status-route.js'
 import { createTryHandler, TRY_PATH } from './src/host/try-route.js'
-import { createPoints } from './src/upstream/points.js'
+import { createVerifyHandler, VERIFY_PATH } from './src/host/verify-route.js'
+import { createPoints, defaultAppDataDir } from './src/upstream/points.js'
+import { refreshSession } from './src/upstream/session-refresh.js'
 
 export const name = 'dsh-dumate-gateway'
 
@@ -26,10 +30,23 @@ const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 export function apply(ctx, config) {
   const settings = config ?? {}
 
+  // Cloud mode (`upstream: 'cloud'`): no desktop app, no local proxy. One
+  // pasted console cookie mints a short-lived gateway token, and chats go
+  // straight to the server-side HTTPS endpoint. This is the phone install path.
+  const cloudEnabled = settings.upstream === 'cloud'
+  const cloudToken = cloudEnabled ? createCloudToken() : null
+  if (cloudToken !== null) {
+    const tokenThunk = signal => cloudToken.token(signal)
+    tokenThunk.invalidate = () => cloudToken.invalidate()
+    setCloudMode({ token: tokenThunk })
+  } else {
+    setCloudMode(null)
+  }
+
   // Headless mode: run DuMate's two background binaries instead of the whole
   // Electron app. Opt-in, because it starts processes this plugin owns.
   const headlessConfig = settings.headless ?? {}
-  const headless = headlessConfig.enabled === true
+  const headless = !cloudEnabled && headlessConfig.enabled === true
     ? createHeadless({ config: headlessConfig, logger: ctx.logger })
     : null
 
@@ -46,12 +63,24 @@ export function apply(ctx, config) {
   // Points: the daily check-in is an HTTPS call to the console with the cookie
   // the app stored, so it does not need either backend. `autoCheckIn` (on by
   // default) claims the day when headless mode starts; the panel card can also
-  // claim on demand. Both only ever claim once per day.
+  // claim on demand. Both only ever claim once per day. When the stored session
+  // has expired, `autoRefreshSession` (on by default) renews it with one
+  // headless browser pass instead of asking for the desktop app.
   const pointsConfig = settings.points ?? {}
+  const pointsAppDataDir = typeof pointsConfig.appDataDir === 'string'
+    ? pointsConfig.appDataDir
+    : defaultAppDataDir()
   const points = pointsConfig.enabled === false
     ? null
     : createPoints({
-      appDataDir: typeof pointsConfig.appDataDir === 'string' ? pointsConfig.appDataDir : undefined,
+      appDataDir: pointsAppDataDir,
+      refreshSession: pointsConfig.autoRefreshSession === false
+        ? null
+        : () => refreshSession({
+          appDataDir: pointsAppDataDir,
+          chromePath: typeof pointsConfig.chromePath === 'string' ? pointsConfig.chromePath : null,
+          logger: ctx.logger,
+        }),
       logger: ctx.logger,
     })
   const autoCheckIn = points !== null && pointsConfig.autoCheckIn !== false
@@ -72,6 +101,15 @@ export function apply(ctx, config) {
     modelsMode: adapter.modelsMode,
     modelsExclude: adapter.modelsExclude,
     headless,
+    cloud: cloudToken === null
+      ? null
+      : {
+        enabled: true,
+        cookie: () => {
+          const raw = loadCookie()
+          return raw === null ? null : { fingerprint: cookieFingerprint(raw), names: storedCookieNames() }
+        },
+      },
   })
   ctx.inject(['connection'], inner => {
     inner.effect(() => inner.connection.fetch.register({
@@ -94,6 +132,23 @@ export function apply(ctx, config) {
       fetch: tryHandler,
     }), 'dumate-gateway: try route')
 
+    // Model verification: GET reads stored results, POST sweeps the whole
+    // catalog once. Like `try`, it spends quota, so it only runs on a press.
+    const verifyHandler = createVerifyHandler({
+      modelsExclude: adapter.modelsExclude,
+      logger: ctx.logger,
+      // The host publishes this channel after its own topology commits;
+      // emitting it makes observers (the model picker) re-read `listModels`,
+      // which now hides the ids the run proved unreachable.
+      onFinished: () => ctx.events?.emit?.('llm/adapters-updated'),
+    })
+    inner.effect(() => inner.connection.fetch.register({
+      path: VERIFY_PATH,
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: verifyHandler,
+    }), 'dumate-gateway: verify route')
+
     // Points: GET reads the balance and today's state, POST claims the bonus.
     if (points !== null) {
       const pointsHandler = createPointsHandler({ points })
@@ -103,6 +158,26 @@ export function apply(ctx, config) {
         requestBody: 'buffered',
         fetch: pointsHandler,
       }), 'dumate-gateway: points route')
+    }
+
+    // Cloud card: paste the console cookie, see its fingerprint, forget it.
+    // Registered only in cloud mode -- on a desktop install the card would have
+    // nothing to drive.
+    if (cloudToken !== null) {
+      const cloudHandler = createCloudHandler({
+        cloud: cloudToken,
+        loadCookie,
+        saveCookie,
+        clearCookie,
+        fingerprint: cookieFingerprint,
+        storedNames: storedCookieNames,
+      })
+      inner.effect(() => inner.connection.fetch.register({
+        path: CLOUD_PATH,
+        methods: ['GET', 'POST', 'DELETE'],
+        requestBody: 'buffered',
+        fetch: cloudHandler,
+      }), 'dumate-gateway: cloud route')
     }
 
     if (headless !== null) {

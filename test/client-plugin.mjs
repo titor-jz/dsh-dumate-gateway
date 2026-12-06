@@ -274,6 +274,81 @@ assert.equal(singleBackend.some(text => /desktop app is also running/i.test(text
 assert.equal(Panel.HeadlessCard({ headless: null, busy: false, error: null }), null,
   'with headless disabled the card stays off screen')
 
+// The points card: today's spend is the headline number, not the lifetime
+// balance. A null `today` (ledger unreachable) falls back to the balance so the
+// card never blanks, and a null `quota` renders nothing.
+function textsOf(node) {
+  const out = []
+  walk(node, n => {
+    if (typeof n.children?.[0] === 'string') out.push(n.children[0])
+  })
+  return out
+}
+
+const todayTexts = textsOf(Panel.PointsCard({
+  points: { ok: true, quota: { total: 33420, used: 3228.18, available: 30191.82 }, today: { used: 214.62, requests: 17 }, login: { hasIssued: true, totalTimes: 9, signInDays: ['2026-12-04'] } },
+  busy: false,
+  claim: null,
+  onCheckIn: () => {},
+}))
+assert.ok(todayTexts.includes('214.62'), 'today\'s spend is the headline number')
+// formatPoints groups thousands, so the meta line carries the separators.
+assert.ok(todayTexts.some(text => text.includes('30,191.82')), 'the balance still shows in the meta line')
+assert.ok(todayTexts.some(text => /17/.test(text)), 'the billed-request count shows')
+
+const noToday = textsOf(Panel.PointsCard({
+  points: { ok: true, quota: { total: 33420, used: 3228.18, available: 30191.82 }, today: null, login: { hasIssued: true, totalTimes: 9, signInDays: [] } },
+  busy: false,
+  claim: null,
+  onCheckIn: () => {},
+}))
+assert.ok(noToday.includes('30,191.82'), 'without today the card falls back to the balance')
+// The caller hides the card when `state.points === null`; if it does render
+// without quota data it degrades to one sentence instead of blank numbers.
+const unavailable = textsOf(Panel.PointsCard({ points: null, busy: false, claim: null, onCheckIn: () => {} }))
+assert.ok(unavailable.includes('Points are unavailable right now.'), 'a quota-less card says so in words')
+
+// Verify controls: one button offline (disabled), a reset once verdicts exist,
+// a progress readout while busy, and the two summary sentences.
+const verifyOffline = []
+walk(Panel.VerifyControls({ verify: null, busy: false, error: null, online: false, onVerify: () => verifyOffline.push('v'), onClear: () => {} }),
+  node => { if (node.type === 'button') verifyOffline.push(node) })
+const verifyButton = verifyOffline.find(node => node?.type === 'button' && node.children?.[0] === 'Verify models')
+assert.ok(verifyButton, 'the verify button is always offered')
+assert.equal(verifyButton.props.disabled, true, 'verify is disabled while DuMate is offline')
+assert.equal(verifyOffline.filter(node => node?.children?.[0] === 'Reset').length, 0, 'no reset before the first run')
+
+const verifyBusy = textsOf(Panel.VerifyControls({ verify: { done: 4, total: 27 }, busy: true, error: null, online: true, onVerify: () => {}, onClear: () => {} }))
+assert.ok(verifyBusy.some(text => text.includes('4') && text.includes('27')), 'a busy run reports its progress')
+
+const verifyDone = []
+walk(Panel.VerifyControls({ verify: { at: '2026-12-04T20:00:00.000Z', models: { a: { ok: true }, b: { ok: false }, c: { ok: false } } }, busy: false, error: null, online: true, onVerify: () => {}, onClear: () => verifyDone.push('clear') }),
+  node => { if (node.type === 'button' || typeof node.children?.[0] === 'string') verifyDone.push(node) })
+const resetButton = verifyDone.find(node => node?.children?.[0] === 'Reset')
+assert.ok(resetButton, 'a stored run offers a reset')
+resetButton.props.onClick()
+assert.ok(verifyDone.includes('clear'), 'reset calls the clear route')
+assert.ok(verifyDone.some(node => typeof node === 'object' && /2 unreachable/.test(node.children?.[0] ?? '')),
+  'the summary names how many models are hidden')
+
+const verifyInconclusive = textsOf(Panel.VerifyControls({ verify: { inconclusive: true, models: {} }, busy: false, error: null, online: true, onVerify: () => {}, onClear: () => {} }))
+assert.ok(verifyInconclusive.some(text => /proved nothing/i.test(text)), 'an all-failed run is reported as inconclusive')
+
+// The status route always folds in `{at: null, inconclusive: false, models: {}}`
+// before any sweep has run. That empty shape must read as "never probed": no
+// reset button, no "0 unreachable" summary — just the hint line.
+const neverRan = []
+walk(Panel.VerifyControls({ verify: { at: null, inconclusive: false, models: {} }, busy: false, error: null, online: true, onVerify: () => {}, onClear: () => neverRan.push('clear') }),
+  node => { if (node.type === 'button' || typeof node.children?.[0] === 'string') neverRan.push(node) })
+assert.equal(neverRan.filter(node => node?.children?.[0] === 'Reset').length, 0, 'no reset before a sweep has actually run')
+assert.ok(!neverRan.some(node => /unreachable/.test(node.children?.[0] ?? '')), 'an empty verdicts object is not reported as a run')
+assert.ok(neverRan.some(node => /Send one tiny request/i.test(node.children?.[0] ?? '')), 'the never-probed state shows the hint line')
+
+// Verdict badges: one glyph per verdict, nothing before the first run.
+assert.equal(Panel.VerdictBadge({ verdict: null, id: 'x' }), null, 'no badge before a run')
+assert.equal(Panel.VerdictBadge({ verdict: { ok: true }, id: 'x' }).children[0], '✓')
+assert.equal(Panel.VerdictBadge({ verdict: { ok: false, code: 'UNKNOWN_MODEL' }, id: 'x' }).children[0], '✗')
+
 assert.equal(disposers.length, 3, 'both registrations and the dictionary must return a disposer')
 
 // The panel follows the host language: with the host on English every key falls

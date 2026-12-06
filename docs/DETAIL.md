@@ -99,6 +99,51 @@ Two safety rules keep it from doing damage:
 `fileBaseURL` (what the app last wrote); only the latter can tell whether the app itself is
 serving.
 
+## Cloud mode
+
+`upstream: 'cloud'` serves installs that have no desktop app anywhere — a phone running DSH Go,
+or a machine DuMate does not ship for. Everything above assumes a local proxy; cloud mode talks to
+the same server-side gateway the desktop app talks to, directly over HTTPS.
+
+The upstream is the public DuMate service pair:
+
+- `https://console.bce.baidu.com/api/dumate/app/token/get` (GET, cookie header) mints a
+  short-lived gateway token (~14 h per `result.expired_at`);
+- `https://dumate-svc.baidu.com/gateway/apis/v1/chat/completions` takes that token as
+  `Authorization: Bearer` and speaks plain OpenAI streaming.
+
+The credential is one pasted console cookie header, stored owner-only (`0600`, best effort on
+Windows) at `<DSH_HOME>/dumate-gateway/cloud.json`. `bce-sessionid` is required — it is
+httpOnly, which is exactly why the paste comes from DevTools → Network, not `document.cookie`.
+The panel route (`/api/dumate-gateway/cloud`, GET/POST/DELETE) only ever returns a sha256
+fingerprint prefix and a pair count; the raw header never travels back.
+
+Integration is deliberately one seam: `setCloudMode({token})` in `discovery.js` makes
+`readCatalog()` return `{baseURL: CLOUD_GATEWAY_BASE, apiKey: <thunk>, cloud: true}`, and
+`openai-client.js` awaits `apiKey` when it is a function (a rejected thunk becomes an
+`AUTH` failure; a 401 response calls `thunk.invalidate()`). Every caller — the adapter,
+the HTTP gateway, try/verify routes — already went through those two functions, so they needed no
+change beyond passing the thunk through. `adapter.reachableCatalog()` returns a cloud catalog
+without probing: there is no loopback port, and a TCP connect to port 443 would prove nothing about
+the cookie.
+
+Token minting (`createCloudToken`) is a single-flight cache keyed by the cookie header:
+concurrent chats share one exchange, hits within five minutes of expiry reuse the cache, and
+`invalidate()` (new paste, 401, forget) drops it. Nothing runs on a timer. Expired sessions
+surface as `login-expired` from three verdicts: a 3xx (the fetch is `redirect: 'manual'`
+on purpose — following it would resend the cookie to the login page), an HTML login page at 200, or
+`code !== 0` with a re-login message. All other failures keep distinct codes (`network`,
+`timeout`, `token`) so the panel can say which happened.
+
+The model list prefers a live desktop `opencode.json` when one exists on the same machine and
+falls back to `models.cloud.json`, a committed snapshot regenerated with
+`tools/snapshot-cloud-models.mjs`. A missing cookie does **not** empty the catalog: the picker
+still lists models, and the first chat fails with a clear `no-cookie` AUTH error instead.
+
+Points/check-in is not wired into cloud mode on purpose — an automated daily claim from a new
+client shape is the kind of pattern upstream risk control looks for, and the session file it reads
+is a desktop artifact anyway.
+
 ## Tool calls
 
 `tools` are forwarded unchanged and `tool_calls` come back, but DuMate's proxy does not keep one
@@ -142,11 +187,27 @@ and classifies failures into sentences. `src/host/points-route.js` exposes it at
 `/api/dumate-gateway/points` for the panel; the auto check-in after a headless start is
 fire-and-forget and never blocks a turn.
 
-The one real limit: the console session expires on its own schedule (this install: login 2026-11-15,
-stale by 2026-12-03). Reads keep working with an expired session, writes do not — the claim answers
-HTTP 200 `{success: false, message: {global: "登录凭证已过期，请重新登录"}}`. The panel shows that as
-`login-expired` and asks for one sign-in in the desktop app; the plugin does not attempt to refresh
-or re-login on its own, because that would mean scripting an authentication flow against Baidu.
+The console session expires on its own schedule (this install: login 2026-11-15, stale by
+2026-12-03). Reads keep working with an expired session, writes do not — the claim answers HTTP 200
+`{success: false, message: {global: "登录凭证已过期，请重新登录"}}`, which `points.js` classifies as
+`login-expired`.
+
+Since 0.0.10 the check-in renews that session by itself (`points.autoRefreshSession`, on by
+default). The renewal is *not* a scripted login: `src/upstream/session-refresh.js` starts the
+machine's own Chrome (or Edge) with `--headless=new` and a throwaway `--user-data-dir`, injects the
+stored cookies over CDP (`Network.setCookies`), loads `console.bce.baidu.com/` once and waits for
+the SPA to run its own silent SSO refresh — the same thing that happens when the desktop app opens
+its window. It then harvests the live jar (`Network.getCookies`), kills the browser, deletes the
+profile, and `checkIn` retries the claim once with the renewed credentials (which are also adopted
+as the cookie cache, so later reads use the fresh jar too). If the renewal fails — no browser
+found, CDP never came up, empty jar — the original `login-expired` sentence is returned unchanged
+and the renewal error is logged only. Verified live on 2026-12-06: the headless pass minted fresh
+`bce-sessionid`/`bce-passport-stoken` cookies and the retried claim returned
+`{code: 0, success: true, result: true}` with no desktop app running.
+
+`points.chromePath` overrides the browser location; without it the well-known Chrome and Edge
+install paths are probed in order. `points.autoRefreshSession: false` restores the old behaviour:
+report `login-expired` and ask for one sign-in in the desktop app.
 
 Also note what this does *not* touch: no model quota is spent (the console bonus is separate), the
 cookie file never leaves the machine, and `points.enabled: false` removes every console call.

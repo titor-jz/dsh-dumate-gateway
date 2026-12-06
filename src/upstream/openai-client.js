@@ -10,7 +10,7 @@ import { record } from '../usage.js'
 /**
  * @param {{
  *   baseURL: string,
- *   apiKey?: string | null,
+ *   apiKey?: string | ((signal?: AbortSignal) => Promise<string>) | null,
  *   model: string,
  *   messages: readonly any[],
  *   tools?: readonly any[],
@@ -103,7 +103,18 @@ async function* streamUpstream(options) {
   if (thinking !== null && typeof thinking === 'object') body.thinking = thinking
 
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' }
-  if (typeof apiKey === 'string' && apiKey !== '') headers.authorization = `Bearer ${apiKey}`
+  // Cloud mode passes a token thunk instead of a fixed key: resolving it here
+  // keeps the single-flight cache (and its refresh) in one place, and every
+  // caller -- adapter, HTTP gateway, try, verify -- gets cloud for free.
+  let bearer = apiKey
+  if (typeof bearer === 'function') {
+    try {
+      bearer = await bearer(signal)
+    } catch (error) {
+      throw credentialFailure(error)
+    }
+  }
+  if (typeof bearer === 'string' && bearer !== '') headers.authorization = `Bearer ${bearer}`
 
   let response
   try {
@@ -119,6 +130,9 @@ async function* streamUpstream(options) {
   }
 
   if (!response.ok) {
+    // A token the server revoked must not sit in the single-flight cache for
+    // its nominal TTL: the thunk carries an invalidate hook for exactly this.
+    if (response.status === 401 && typeof apiKey === 'function') apiKey.invalidate?.()
     const text = await response.text().catch(() => '')
     throw new GatewayError(failureFromResponse(response.status, text))
   }
@@ -283,4 +297,14 @@ function isAbort(error) {
 
 function describe(error) {
   return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * A failed credential exchange is an auth failure, whatever the cloud layer
+ * called it: the harness must not retry a dead cookie, and the panel must show
+ * the sentence that says how to fix it (paste a fresh cookie).
+ */
+function credentialFailure(error) {
+  if (isAbort(error)) return new GatewayError(llmFailure('ABORTED', 'The request was cancelled.'))
+  return new GatewayError(llmFailure('AUTH', describe(error)))
 }

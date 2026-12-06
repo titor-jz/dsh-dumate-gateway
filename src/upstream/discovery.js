@@ -9,6 +9,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { CLOUD_GATEWAY_BASE } from './cloud.js'
 
 const CACHE_TTL_MS = 2000
 
@@ -40,6 +42,19 @@ let cache = { at: 0, value: null }
  * go to the instance we started.
  */
 let baseURLOverride = null
+
+/**
+ * Cloud mode: `{ token }` where token is an async thunk minting the gateway
+ * bearer from a stored cookie. When set, the catalog comes from the cloud
+ * snapshot (or the live desktop file, if one exists) and requests go straight
+ * to the server-side gateway -- no local proxy, no reachability probe of one.
+ */
+let cloudMode = null
+
+export function setCloudMode(mode) {
+  cloudMode = typeof mode?.token === 'function' ? { token: mode.token } : null
+  cache = { at: 0, value: null }
+}
 
 export function setBaseURLOverride(url) {
   if (url === baseURLOverride) return
@@ -98,13 +113,22 @@ export function readCatalog({ force = false, mode = 'curated', exclude = [] } = 
   const raw = loadRaw({ force })
   if (raw === null) return null
   const models = curateEntries(raw.entries, { mode, exclude })
-  return { configPath: raw.configPath, baseURL: raw.baseURL, fileBaseURL: raw.fileBaseURL, apiKey: raw.apiKey, models }
+  return {
+    configPath: raw.configPath,
+    baseURL: raw.baseURL,
+    fileBaseURL: raw.fileBaseURL,
+    apiKey: raw.apiKey,
+    models,
+    ...(raw.cloud === true ? { cloud: true } : {}),
+  }
 }
 
 /** Parse the live file into key→model entries; cached briefly because the picker asks often. */
 function loadRaw({ force = false } = {}) {
   const now = Date.now()
   if (!force && cache.value !== null && now - cache.at < CACHE_TTL_MS) return cache.value
+
+  if (cloudMode !== null) return loadCloudRaw(now)
 
   const configPath = liveConfigPath()
   if (configPath === null) {
@@ -198,6 +222,63 @@ function modelEntry(id, model, key) {
     contextWindow: positive(model?.limit?.input ?? model?.limit?.context),
     maxTokens: positive(model?.limit?.output),
   }
+}
+
+/**
+ * The cloud catalog: models from the live desktop file when one exists (same
+ * table the proxy serves), otherwise from the bundled snapshot; the base URL is
+ * always the server-side gateway and the api key is always the token thunk.
+ * A missing cookie does NOT hide the catalog: the picker still lists models and
+ * the first chat fails with a clear 'no-cookie' AUTH message instead.
+ */
+function loadCloudRaw(now) {
+  const source = cloudCatalogSource()
+  if (source === null) {
+    cache = { at: now, value: null }
+    return null
+  }
+  const entries = Object.entries(source.models).map(([key, model]) => ({
+    key,
+    model,
+    preferred: typeof model?.id === 'string' && model.id !== '' ? model.id : key,
+  }))
+  const value = {
+    configPath: source.configPath,
+    baseURL: CLOUD_GATEWAY_BASE,
+    fileBaseURL: null,
+    apiKey: cloudMode.token,
+    entries,
+    cloud: true,
+  }
+  cache = { at: now, value }
+  return value
+}
+
+/** Live desktop model table if present, else the bundled models.cloud.json. */
+function cloudCatalogSource() {
+  const configPath = liveConfigPath()
+  if (configPath !== null) {
+    try {
+      const json = JSON.parse(readFileSync(configPath, 'utf8'))
+      const provider = json?.provider?.QianfanPersonalQuota ?? Object.values(json?.provider ?? {})[0]
+      const models = provider?.models
+      if (models !== null && typeof models === 'object' && Object.keys(models).length > 0) {
+        return { configPath, models }
+      }
+    } catch {
+      // A corrupt live file falls through to the snapshot.
+    }
+  }
+  try {
+    const snapshotPath = fileURLToPath(new URL('../../models.cloud.json', import.meta.url))
+    const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'))
+    if (snapshot?.models !== null && typeof snapshot.models === 'object' && Object.keys(snapshot.models).length > 0) {
+      return { configPath: snapshotPath, models: snapshot.models }
+    }
+  } catch {
+    // No snapshot shipped or unreadable: cloud mode has no catalog.
+  }
+  return null
 }
 
 const PROXY_PATH = '/api/qianfanproxy/v1'
