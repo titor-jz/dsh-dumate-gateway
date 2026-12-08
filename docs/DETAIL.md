@@ -209,6 +209,37 @@ and the renewal error is logged only. Verified live on 2026-12-06: the headless 
 install paths are probed in order. `points.autoRefreshSession: false` restores the old behaviour:
 report `login-expired` and ask for one sign-in in the desktop app.
 
+### The Cookie header has to be the app's, byte for byte
+
+`login-expired` is also what the console answers when the *header* is not what the app would have
+sent, even with a perfectly live session. Fixed in 0.0.11 after a real account hit it: every read
+worked (`quota_overview`, `loginBonusInfo`, `records/usage`), only the claim came back
+`{success: false, message: {global: "登录凭证已过期，请重新登录"}}`, and one headless renewal did not
+change it. Three deviations from `app.asar`, all in `credentialsFromCookies`:
+
+1. **No domain filter.** The stored jar spans eight domains (`.baidu.com`, `.bce.baidu.com`,
+   `.passport.baidu.com`, `cas.baidu.com`, `xlab.baidu.com`, …). The app builds the header per URL
+   (`buildCookieHeader` → `getCookiesForUrl`): strip a leading dot, keep only `host === domain ||
+   host.endsWith('.' + domain)`. Sending all 50 cookies instead of the 29 that apply put a second
+   `BDUSS` in the header — this machine holds one for `.baidu.com` and one for another domain at
+   once — and a duplicate name makes the console treat the request as a different account.
+2. **No expiry filter.** `filterExpiredCookies` drops records whose numeric `expirationDate` has
+   passed; session cookies (no expiry) stay. Here that is `BCE_MONITOR_TRACK_SESSION_ID` and `ab_sr`.
+3. **Empty values were skipped.** The live jar carries `__bce-console-referrer__=` with nothing
+   after the `=`, and the app sends that pair. Dropping it is the difference between the failing
+   header (28 pairs, 1727 bytes) and the working one (29 pairs, 1746 bytes) — the same session,
+   the same `csrftoken`, the same `X-Dumate-Device-Id`.
+
+Quoting also follows the app: strip surrounding quotes from the value first, then re-add them only
+if the result holds one of `: | ; =` or whitespace. So `bce-user-info` is sent as `bce-user-info=…`
+while `STOKEN="has space"` keeps its quotes, and `csrftoken` is that same stripped value.
+`cookieAppliesToHost` and `dropExpiredCookies` are exported and `credentialsFromJar` uses the same
+pair, so the renewed jar from a headless pass is filtered identically before the retry.
+`test/points.mjs` pins all three rules plus the host-scoped view (`readCookieHeader(dir, host)`);
+verified live on 2026-12-08 — the claim returned `{code: 0, success: true, result: true}` and
+`loginBonusInfo` went `hasIssued: false, totalTimes: 4` → `true, 5` with `signInDays` gaining
+`2026-12-08`.
+
 Also note what this does *not* touch: no model quota is spent (the console bonus is separate), the
 cookie file never leaves the machine, and `points.enabled: false` removes every console call.
 

@@ -22,6 +22,16 @@ import https from 'node:https'
 /** Console base URL the desktop app talks to. */
 export const CONSOLE_ORIGIN = 'https://console.bce.baidu.com'
 
+/**
+ * Host the stored cookies are filtered for. The app sends only the jar entries
+ * whose domain matches the target URL (app.asar `buildCookieHeader`), and the
+ * console refuses the whole call when a foreign-domain cookie of the same name
+ * rides along — a real account here keeps `BDUSS` for `.baidu.com` and for
+ * another domain at once, and sending both makes the claim answer
+ * `登录凭证已过期，请重新登录` even though every read still works.
+ */
+export const CONSOLE_HOST = new URL(CONSOLE_ORIGIN).hostname
+
 /** Paths the desktop bundle uses (see app.asar: claimLoginBonus / getInfo). */
 export const PATHS = {
   loginBonus: '/api/dumate/points/loginBonus',
@@ -113,25 +123,65 @@ export function readCookieList(appDataDir) {
 }
 
 /**
+ * Does this stored cookie apply to `hostname`? Mirrors app.asar
+ * `buildCookieHeader`/`extractCsrfToken`: a leading dot is stripped and the
+ * domain must be equal to the host or a suffix of it. A record without a
+ * domain applies everywhere.
+ *
+ * @param {any} cookie
+ * @param {string} hostname
+ */
+export function cookieAppliesToHost(cookie, hostname) {
+  const domain = typeof cookie?.domain === 'string' ? cookie.domain : ''
+  if (domain === '') return true
+  const bare = domain.startsWith('.') ? domain.slice(1) : domain
+  if (bare === '') return true
+  return hostname === bare || hostname.endsWith(`.${bare}`)
+}
+
+/**
+ * Drop records whose `expirationDate` has passed, as app.asar
+ * `filterExpiredCookies` does. A session cookie carries no expiry and stays.
+ *
+ * @param {any[]} cookies
+ * @param {number} [nowSeconds]
+ */
+export function dropExpiredCookies(cookies, nowSeconds = Date.now() / 1000) {
+  return cookies.filter(cookie =>
+    typeof cookie?.expirationDate !== 'number' || cookie.expirationDate > nowSeconds)
+}
+
+/**
  * Rebuild the credentials the app sends to the console: the Cookie header and
  * the `csrftoken` header, which the app derives from its `bce-user-info` cookie
  * (see app.asar `extractCsrfToken` — the value without its quotes).
  *
+ * The selection and the serialization follow app.asar `buildCookieHeader`
+ * exactly, because the console validates the claim against the header the app
+ * itself would send:
+ *   - only cookies that apply to `hostname` and have not expired;
+ *   - quotes around the value stripped, then re-added when the value holds one
+ *     of `: | ; =` or whitespace;
+ *   - no skipping of empty values. A live jar holds
+ *     `__bce-console-referrer__=` with nothing after the `=`, and dropping that
+ *     one pair makes the claim answer `登录凭证已过期，请重新登录` while every
+ *     read still succeeds — the only difference between a working and a failing
+ *     request.
+ *
  * @param {any[]} cookies
+ * @param {string} [hostname]
  * @returns {{cookie: string, csrftoken: string}}
  */
-export function credentialsFromCookies(cookies) {
+export function credentialsFromCookies(cookies, hostname = CONSOLE_HOST) {
   const parts = []
   let csrftoken = ''
-  for (const cookie of cookies) {
+  for (const cookie of dropExpiredCookies(cookies)) {
+    if (!cookieAppliesToHost(cookie, hostname)) continue
     const name = typeof cookie?.name === 'string' ? cookie.name : ''
-    let value = cookie?.value
-    if (name === '' || value === undefined || value === null) continue
-    value = String(value).trim()
-    if (value === '' || value === 'undefined' || value === 'null') continue
-    if (name === 'bce-user-info') csrftoken = value.replace(/^["']+|["']+$/g, '')
-    if (/[:|;= ]/.test(value)) value = `"${value}"`
-    parts.push(`${name}=${value}`)
+    if (name === '') continue
+    const bare = String(cookie?.value ?? '').replace(/^["']+|["']+$/g, '')
+    if (name === 'bce-user-info') csrftoken = bare
+    parts.push(`${name}=${/[:|;=\s]/.test(bare) ? `"${bare}"` : bare}`)
   }
 
   return { cookie: parts.join('; '), csrftoken }
@@ -141,20 +191,22 @@ export function credentialsFromCookies(cookies) {
  * Read, decrypt and rebuild the credentials in one step.
  *
  * @param {string} appDataDir
+ * @param {string} [hostname]
  * @returns {{cookie: string, csrftoken: string}}
  */
-export function readCredentials(appDataDir) {
-  return credentialsFromCookies(readCookieList(appDataDir))
+export function readCredentials(appDataDir, hostname = CONSOLE_HOST) {
+  return credentialsFromCookies(readCookieList(appDataDir), hostname)
 }
 
 /**
  * Rebuild the Cookie header the app sends to the console.
  *
  * @param {string} appDataDir
+ * @param {string} [hostname]
  * @returns {string}
  */
-export function readCookieHeader(appDataDir) {
-  return readCredentials(appDataDir).cookie
+export function readCookieHeader(appDataDir, hostname = CONSOLE_HOST) {
+  return readCredentials(appDataDir, hostname).cookie
 }
 
 /**

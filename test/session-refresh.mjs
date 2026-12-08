@@ -35,8 +35,8 @@ const jar = credentialsFromJar([
   { name: 'STOKEN', value: 'has space' },
   { name: 'EMPTY', value: '' },
 ])
-assert.equal(jar.cookie, 'bce-sessionid=sess-1; bce-user-info="uid-9"; STOKEN="has space"',
-  'the live jar becomes the same header shape the stored cookies do')
+assert.equal(jar.cookie, 'bce-sessionid=sess-1; bce-user-info=uid-9; STOKEN="has space"; EMPTY=',
+  'the live jar becomes the same header shape the stored cookies do: quotes are stripped before re-quoting, and an empty pair still travels')
 assert.equal(jar.csrftoken, 'uid-9', 'csrftoken is bce-user-info without its quotes')
 
 // ------------------------------------------------------------ resolveChromePath

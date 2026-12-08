@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { CONSOLE_ORIGIN, PointsError, readCookieList } from './points.js'
+import { CONSOLE_ORIGIN, CONSOLE_HOST, PointsError, cookieAppliesToHost, dropExpiredCookies, readCookieList } from './points.js'
 
 /** Well-known Chrome/Edge install locations, in preference order. */
 const CHROME_CANDIDATES = [
@@ -234,22 +234,23 @@ function toCdpCookies(stored) {
 
 /**
  * Build the console credentials (Cookie header + csrftoken) from a live jar.
- * Mirrors points.js credentialsFromCookies but for the browser's cookie shape.
+ * Mirrors points.js credentialsFromCookies but for the browser's cookie shape:
+ * the same domain and expiry filter, so a foreign-domain duplicate cannot ride
+ * along into the retried claim.
  * @param {any[]} jar
+ * @param {string} [hostname]
  * @returns {{cookie: string, csrftoken: string}}
  */
-export function credentialsFromJar(jar) {
+export function credentialsFromJar(jar, hostname = CONSOLE_HOST) {
   const parts = []
   let csrftoken = ''
-  for (const cookie of jar) {
+  for (const cookie of dropExpiredCookies(jar)) {
+    if (!cookieAppliesToHost(cookie, hostname)) continue
     const name = typeof cookie?.name === 'string' ? cookie.name : ''
-    let value = cookie?.value
-    if (name === '' || value === undefined || value === null) continue
-    value = String(value).trim()
-    if (value === '' || value === 'undefined' || value === 'null') continue
-    if (name === 'bce-user-info') csrftoken = value.replace(/^["']+|["']+$/g, '')
-    if (/[:|;= ]/.test(value)) value = `"${value}"`
-    parts.push(`${name}=${value}`)
+    if (name === '') continue
+    const bare = String(cookie?.value ?? '').replace(/^["']+|["']+$/g, '')
+    if (name === 'bce-user-info') csrftoken = bare
+    parts.push(`${name}=${/[:|;=\s]/.test(bare) ? `"${bare}"` : bare}`)
   }
   return { cookie: parts.join('; '), csrftoken }
 }

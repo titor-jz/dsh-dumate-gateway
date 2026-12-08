@@ -8,7 +8,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { createPoints, describeGrant, readCookieHeader, PointsError } from '../src/upstream/points.js'
+import {
+  CONSOLE_HOST,
+  PointsError,
+  cookieAppliesToHost,
+  createPoints,
+  describeGrant,
+  dropExpiredCookies,
+  readCookieHeader,
+  readCredentials,
+} from '../src/upstream/points.js'
 import { createPointsHandler, POINTS_PATH } from '../src/host/points-route.js'
 
 // --------------------------------------------------------------- fixture files
@@ -21,6 +30,15 @@ const cookieList = [
   { name: 'STOKEN', value: 'has space' },
   { name: 'EMPTY', value: '' },
   { name: 'UNDEF', value: 'undefined' },
+  // The console rejects a claim when a same-named cookie from an unrelated
+  // domain rides along, and when an expired record is still sent: the app
+  // filters both (app.asar buildCookieHeader / filterExpiredCookies).
+  { name: 'BDUSS', value: 'other-domain', domain: '.yoojia.com' },
+  { name: 'STOKEN', value: 'expired', domain: '.passport.baidu.com', expirationDate: 1000 },
+  { name: 'bce-user-info', value: '"csrf-value"', domain: '.bce.baidu.com' },
+  { name: 'bce-user-info', value: 'wrong-domain', domain: '.yoojia.com' },
+  { name: 'bce-sessionid', value: 'live', domain: '.bce.baidu.com' },
+  { name: 'bce-locale', value: 'stale', domain: '.bce.baidu.com', expirationDate: 1000 },
 ]
 const iv = crypto.randomBytes(12)
 const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
@@ -31,7 +49,46 @@ fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({
 }))
 
 const header = readCookieHeader(dir)
-assert.match(header, /^BDUSS=abc123; STOKEN="has space"$/, 'cookies join with ;, empty values drop, spaces get quoted')
+assert.equal(header,
+  'BDUSS=abc123; STOKEN="has space"; EMPTY=; UNDEF=undefined; bce-user-info=csrf-value; bce-sessionid=live',
+  'cookies join with ;, spaces get quoted, empty values stay')
+
+// What the claim actually needs: only cookies the console host can see, and no
+// expired ones. Sending the foreign-domain `BDUSS` used to make the POST answer
+// `登录凭证已过期，请重新登录` while every read still worked.
+const names = header.split('; ').map(part => part.split('=')[0])
+assert.ok(!header.includes('other-domain'), 'a cookie from an unrelated domain never reaches the console')
+assert.ok(!header.includes('expired'), 'an expired cookie never reaches the console')
+assert.ok(!header.includes('stale'), 'an expired cookie is dropped even when its domain matches')
+assert.deepEqual(names, ['BDUSS', 'STOKEN', 'EMPTY', 'UNDEF', 'bce-user-info', 'bce-sessionid'],
+  'domain-foreign duplicates are dropped, not concatenated')
+
+// An empty pair is kept on purpose. The real jar carries
+// `__bce-console-referrer__=` with nothing after the `=`, and app.asar
+// buildCookieHeader sends it; leaving it out is what made the claim answer
+// `登录凭证已过期，请重新登录` while reads kept working.
+assert.ok(header.includes('EMPTY='), 'an empty-valued cookie still travels')
+
+// The csrftoken comes from the `bce-user-info` that applies to the console host,
+// with its quotes stripped (app.asar extractCsrfToken).
+assert.equal(readCredentials(dir).csrftoken, 'csrf-value')
+assert.equal(readCookieHeader(dir, 'console.bce.baidu.com'), header, 'the console host is the default')
+assert.equal(readCookieHeader(dir, 'www.baidu.com'), 'BDUSS=abc123; STOKEN="has space"; EMPTY=; UNDEF=undefined',
+  'another host gets its own view of the jar: no bce cookies, no yoojia cookie')
+assert.ok(readCookieHeader(dir, 'shop.yoojia.com').includes('other-domain'),
+  'the foreign-domain duplicate is what its own domain sees')
+
+// The filter is a plain function pair, so both rules are assertable alone.
+assert.equal(cookieAppliesToHost({ domain: '.bce.baidu.com' }, 'console.bce.baidu.com'), true)
+assert.equal(cookieAppliesToHost({ domain: 'console.bce.baidu.com' }, 'console.bce.baidu.com'), true)
+assert.equal(cookieAppliesToHost({ domain: '.baidu.com' }, 'console.bce.baidu.com'), true,
+  'a parent domain still applies')
+assert.equal(cookieAppliesToHost({ domain: '.yoojia.com' }, 'console.bce.baidu.com'), false)
+assert.equal(cookieAppliesToHost({ domain: '.passport.baidu.com' }, 'console.bce.baidu.com'), false,
+  'a sibling subdomain does not apply')
+assert.equal(cookieAppliesToHost({}, 'console.bce.baidu.com'), true, 'no domain means it applies everywhere')
+assert.deepEqual(dropExpiredCookies([{ name: 'a', expirationDate: 1 }, { name: 'b' }, { name: 'c', expirationDate: 9e9 }], 1000).map(c => c.name), ['b', 'c'])
+assert.equal(CONSOLE_HOST, 'console.bce.baidu.com')
 
 // A missing key file is a sentence, not a stack trace.
 const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dumate-points-empty-'))
